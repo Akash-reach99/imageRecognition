@@ -1,65 +1,43 @@
-# ==============================
-# Virtual Environments
-# ==============================
+# Local environments and Python artifacts
 venv/
 env/
 .venv/
-
-# ==============================
-# Python cache / compiled files
-# ==============================
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+build/
+dist/
+!static/vendor/*/dist/
 
-# ==============================
-# VS Code / Editor files
-# ==============================
-.vscode/
-
-# ==============================
-# OS generated files
-# ==============================
-.DS_Store
-Thumbs.db
-
-# ==============================
-# Database files
-# ==============================
+# Credentials and runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
 *.db
+*.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
+/instance/
+/static/uploads/*
+/static/generated/*
+/static/processed/*
+!.gitkeep
 
-# ==============================
-# ML / YOLO model files
-# ==============================
+# Local models and development notes
 *.pt
 *.onnx
 *.h5
+Ultralytics/
+/docs/next-session-*.md
 
-# ==============================
-# Uploaded / Generated Images
-# ==============================
-static/uploads/*
-static/generated/*
-static/processed/*
-!.gitkeep
-
-
-# ==============================
-# Logs
-# ==============================
-*.log
-
-# ==============================
-# Environment / secrets
-# ==============================
-.env
-.env.*
-
-# ==============================
-# Temporary / build files
-# ==============================
-build/
-dist/
-.env
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

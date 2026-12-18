@@ -4,9 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image Generation</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <title>Image generator &middot; AI Image Suite</title>
+    {% include '_head.html' %}
     <style>
         /* Horizontal scroll for templates */
 
@@ -25,7 +24,8 @@
 
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
+        <div class="tool-heading"><h1>Image generator</h1><p>Start with a reference image or describe a new scene.</p></div>
 
         <!-- Simple Tab Navigation -->
         <div class="gen-tabs" role="tablist">
@@ -64,8 +64,8 @@
 
             <article>
                 <hgroup>
-                    <h2>Generate Image from Prompt</h2>
-                    <p>Use Stable Diffusion to create an image from your text description.</p>
+                    <h2>Describe your image</h2>
+                    <p>Describe the subject, lighting and style you want.</p>
                 </hgroup>
                 <form id="generate-form">
                     <label for="prompt">
@@ -179,17 +179,16 @@
         <div class="gen-tab-content active" id="image-to-image-content">
             <article id="generate-from-image-card">
                 <hgroup>
-                    <h2>Generate from Image (Recreation & Style Transfer)</h2>
-                    <p>Upload an image and the AI will generate a prompt to recreate it, optionally applying a new
-                        artistic style while preserving the composition.</p>
+                    <h2>Reference image</h2>
+                    <p>Choose an image and a style for your new version.</p>
                 </hgroup>
 
                 <form id="generate-from-image-form">
                     <label for="image-file-input" class="drop-zone">
-                        <span class="drop-zone-prompt">Drag & Drop an image or</span>
-                        <input type="button" value="Click to Upload" class="secondary"
+                        <span class="drop-zone-prompt">Drop an image here or</span>
+                        <input type="button" value="Choose image" class="secondary"
                             onclick="document.getElementById('image-file-input').click();" />
-                        <span id="image-file-input-filename" class="file-input-filename">No file selected</span>
+                        <span id="image-file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
                     </label>
                     <input type="file" id="image-file-input" name="init_image" required class="hidden" accept="image/*">
 
@@ -284,7 +283,7 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.11/clipboard.min.js"></script>
+    <script src="/static/vendor/clipboard/dist/clipboard.min.js"></script>
     <script>
         // MERGED SCRIPT
         // This now contains the logic from BOTH
@@ -339,7 +338,6 @@
             const resultsContainer = document.getElementById('results-container');
             const errorMessage = document.getElementById('error-message');
             const generatedImage = document.getElementById('generated-image');
-            const themeSwitcher = document.getElementById('theme-switcher');
             const generateBtn = document.getElementById('generate-submit-btn');
             const ideaInput = document.getElementById('prompt-idea-input');
             const ideaBtn = document.getElementById('prompt-idea-btn');
@@ -404,8 +402,6 @@
 
             // --- localStorage Keys (from generate.html) ---
             const storageKeyPrefix = 'generatePage_';
-            const promptKey = storageKeyPrefix + 'prompt';
-            const imageUrlKey = storageKeyPrefix + 'imageUrl';
             const geminiStorageKey = storageKeyPrefix + 'geminiApiCount';
             const imageGenStorageKey = storageKeyPrefix + 'imageGenApiCount';
             let geminiApiCount = 0;
@@ -446,32 +442,6 @@
             }
             loadCounts();
 
-            // --- Persistence Logic (from generate.html) ---
-            function saveState() {
-                localStorage.setItem(promptKey, mainPromptTextarea.value);
-                if (!resultsContainer.classList.contains('hidden') && generatedImage.src) {
-                    localStorage.setItem(imageUrlKey, generatedImage.src);
-                } else {
-                    localStorage.removeItem(imageUrlKey);
-                }
-            }
-            function loadState() {
-                const savedPrompt = localStorage.getItem(promptKey);
-                const savedImageUrl = localStorage.getItem(imageUrlKey);
-                if (savedPrompt) {
-                    mainPromptTextarea.value = savedPrompt;
-                }
-                if (savedImageUrl) {
-                    currentImageSrc = savedImageUrl;
-                    generatedImage.src = savedImageUrl;
-                    resultsContainer.classList.remove('hidden');
-                } else {
-                    resultsContainer.classList.add('hidden');
-                    generatedImage.src = '';
-                }
-            }
-            mainPromptTextarea.addEventListener('input', saveState);
-
             // --- Prompt Helper Logic (from generate.html) ---
             if (ideaBtn) {
                 ideaBtn.addEventListener('click', async () => {
@@ -489,7 +459,6 @@
                 useSuggestionBtn.addEventListener('click', () => {
                     const promptText = suggestionBox.textContent;
                     mainPromptTextarea.value = promptText;
-                    saveState();
                     mainPromptTextarea.focus();
                 });
             }
@@ -521,7 +490,6 @@
                     generatedImage.src = data.image_url;
                     resultsContainer.classList.remove('hidden');
                     incrementCount('imageGen');
-                    saveState();
 
                     // --- ADDED: This logic is from image_creator.js ---
                     // Load image into editor for potential editing
@@ -536,7 +504,6 @@
                 } catch (error) {
                     errorMessage.textContent = `Error: ${error.message}`;
                     errorMessage.classList.remove('hidden');
-                    localStorage.removeItem(imageUrlKey);
                 } finally {
                     if (loaderContainer) loaderContainer.classList.add('hidden');
                     generateBtn.disabled = false;
@@ -774,11 +741,6 @@
                 });
             }
 
-            // --- Theme Switcher (from generate.html) ---
-            themeSwitcher.addEventListener('change', () => {
-                const theme = themeSwitcher.checked ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('theme', theme);
-            });
-            const savedTheme = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', savedTheme); themeSwitcher.checked = savedTheme === 'dark';
 
             // --- Global Zoom Logic (from generate.html) ---
             document.addEventListener('click', (e) => {
@@ -810,7 +772,6 @@
             suggestionClipboard.on('error', function (e) { alert('Failed to copy suggestion.'); });
 
             // --- Load state when page loads ---
-            loadState();
         });
     </script>
 </body>

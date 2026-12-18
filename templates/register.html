@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register - AI Powerd Image Analyzer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <title>Create an account &middot; AI Image Suite</title>
+    {% include '_head.html' %}
 </head>
 <body class="page-auth">
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper auth-container">
+    <main id="content" class="container page-wrapper auth-container">
+        {% include '_auth_preview.html' %}
         <article class="auth-card">
             <hgroup>
-                <h1>Create Your Account</h1>
+                <h1>Create your account</h1>
                 <p>Get access to the full suite of AI tools.</p>
             </hgroup>
 
@@ -24,7 +25,7 @@
                 {% endif %}
             {% endwith %}
 
-            <form method="POST" action="{{ url_for('register') }}">
+            <form method="POST" action="{{ url_for('register') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                 <label for="username">
                     Username
                     <input type="text" id="username" name="username" required>
@@ -45,22 +46,5 @@
             <p>Already have an account? <a href="{{ url_for('login') }}">Login here</a>.</p>
         </article>
     </main>
-    
-    <script>
-        // Simple theme switcher logic
-        document.addEventListener('DOMContentLoaded', () => {
-            const themeSwitcher = document.getElementById('theme-switcher');
-            if (themeSwitcher) { 
-                themeSwitcher.addEventListener('change', () => {
-                    const theme = themeSwitcher.checked ? 'dark' : 'light';
-                    document.documentElement.setAttribute('data-theme', theme);
-                    localStorage.setItem('theme', theme);
-                });
-                const savedTheme = localStorage.getItem('theme') || 'light';
-                document.documentElement.setAttribute('data-theme', savedTheme);
-                themeSwitcher.checked = savedTheme === 'dark';
-            }
-        });
-    </script>
 </body>
 </html>

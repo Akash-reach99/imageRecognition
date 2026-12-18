@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}AI Image Suite{% endblock %}</title>
+    {% include '_head.html' %}
+</head>
+<body class="{% block page %}suite-home{% endblock %}">
+    {% include '_nav.html' %}
+    <main class="suite-main" id="content">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div role="status" class="flash-message-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="suite-footer"><span>AI Image Suite</span><a href="{{ url_for('about') }}">About &amp; privacy</a></footer>
+</body>
+</html>

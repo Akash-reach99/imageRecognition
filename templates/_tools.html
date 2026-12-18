@@ -1,0 +1,20 @@
+<div class="suite-tools">
+{% for endpoint,scene,title,description in [
+    ('analyzer','plane','Image analysis','Detect objects, read text and inspect photo details.'),
+    ('palette_generator','flowers','Color palette','Extract ten colors and copy their hex codes.'),
+    ('generate','planet','Image generation','Create an image from a prompt or a reference photo.'),
+    ('edit','headphones','Background removal','Cut out a subject and download a transparent PNG.')
+] %}
+<a class="suite-tool" href="{{ url_for(endpoint) if current_user.is_authenticated else url_for('login', next=url_for(endpoint)) }}">
+    <div class="tool-photo {{ scene }}" aria-hidden="true">
+        {% if scene == 'plane' %}<span class="plane-box"></span>
+        {% elif scene == 'flowers' %}<span class="flower-colors"></span>
+        {% elif scene == 'headphones' %}<span class="cutout-grid"></span>{% endif %}
+    </div>
+    <div class="tool-description">
+        <h3>{{ title }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></h3>
+        <p>{{ description }}</p>
+    </div>
+</a>
+{% endfor %}
+</div>

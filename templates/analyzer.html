@@ -4,19 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Powerd Image Analyzer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Image analyzer &middot; AI Image Suite</title>
+    {% include '_head.html' %}
+    <link rel="stylesheet" href="/static/vendor/cropperjs/dist/cropper.min.css">
+    <script src="/static/vendor/chart.js/dist/chart.umd.js"></script>
     <!-- Inline styles moved to static/css/pages.css -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="/static/vendor/marked/marked.min.js"></script>
 </head>
 
 <body class="page-analyzer">
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
+        <div class="tool-heading"><h1>Image analyzer</h1><p>Choose a photo and select the details to extract.</p></div>
         <!-- Progress Stepper -->
         <div class="progress-stepper" id="progress-stepper">
             <div class="step active" data-step="1">
@@ -45,10 +45,10 @@
                 <label for="file" class="drop-zone">
                     <i class="fa-solid fa-cloud-arrow-up"
                         style="font-size: 3rem; margin-bottom: 1rem; color: var(--pico-muted-color);"></i>
-                    <span class="drop-zone-prompt">Drag & Drop an image or</span>
-                    <input type="button" value="Click to Upload" class="secondary"
+                    <span class="drop-zone-prompt">Drop an image here or</span>
+                    <input type="button" value="Choose image" class="secondary"
                         onclick="document.getElementById('file').click();" />
-                    <span id="file-input-filename" class="file-input-filename">No file selected</span>
+                    <span id="file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
                 </label>
                 <input type="file" id="file" name="file" class="hidden" accept="image/*">
 
@@ -67,7 +67,7 @@
                     <div class="task-grid">
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="gemini_description" checked>
-                            <span class="task-card-icon">🧠</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-brain"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">AI Description</span>
                                 <span class="task-card-desc">Gemini AI captions, summaries, and social posts.</span>
@@ -75,7 +75,7 @@
                         </label>
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="metadata" checked>
-                            <span class="task-card-icon">ℹ️</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-circle-info"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">Metadata Extraction</span>
                                 <span class="task-card-desc">Extract EXIF data, GPS coordinates, and file
@@ -84,7 +84,7 @@
                         </label>
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="ocr" checked>
-                            <span class="task-card-icon">📖</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-font"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">Extract Text (OCR)</span>
                                 <span class="task-card-desc">Extract any visible text from the image.</span>
@@ -92,7 +92,7 @@
                         </label>
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="detection" checked>
-                            <span class="task-card-icon">🏷️</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-expand"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">Object Detection</span>
                                 <span class="task-card-desc">YOLOv8 detection for object counting and tags.</span>
@@ -100,7 +100,7 @@
                         </label>
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="imagga_tags">
-                            <span class="task-card-icon">📸</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-tags"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">AI Tagging</span>
                                 <span class="task-card-desc">Imagga API for professional-grade tags.</span>
@@ -108,7 +108,7 @@
                         </label>
                         <label class="task-card">
                             <input type="checkbox" name="tasks" value="segmentation" checked>
-                            <span class="task-card-icon">🎨</span>
+                            <span class="task-card-icon"><i class="fa-solid fa-layer-group"></i></span>
                             <span class="task-card-content">
                                 <span class="task-card-title">Editing Toolbox</span>
                                 <span class="task-card-desc">YOLOv8 segmentation for background effects.</span>
@@ -707,9 +707,9 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.11/clipboard.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-    <script src="{{ url_for('static', filename='analyzer.js') }}"></script>
+    <script src="/static/vendor/clipboard/dist/clipboard.min.js"></script>
+    <script src="/static/vendor/cropperjs/dist/cropper.min.js"></script>
+    <script src="{{ url_for('static', filename='js/analyzer.js') }}"></script>
 </body>
 
 </html>

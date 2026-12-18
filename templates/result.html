@@ -1,17 +1,16 @@
-<h2>Scan Results</h2>
-
-<img src="{{ result_img }}" style="max-width: 500px;">
-
-<h3>Detailed Data:</h3>
-<table border="1">
-    <tr>
-        <th>Text Detected</th>
-        <th>Confidence</th>
-    </tr>
-    {% for item in data %}
-    <tr>
-        <td>{{ item.text }}</td>
-        <td>{{ item.confidence }}</td>
-    </tr>
-    {% endfor %}
+<section class="scan-results">
+<h2>Scan results</h2>
+<img src="{{ result_img }}" alt="Image with recognized text" loading="lazy">
+<div class="table-scroll">
+<table>
+    <thead><tr><th>Detected text</th><th>Confidence</th></tr></thead>
+    <tbody>
+        {% for item in data %}
+        <tr><td>{{ item.text }}</td><td>{{ item.confidence }}</td></tr>
+        {% else %}
+        <tr><td colspan="2">No text detected.</td></tr>
+        {% endfor %}
+    </tbody>
 </table>
+</div>
+</section>

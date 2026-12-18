@@ -4,17 +4,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analysis Details - AI Image Analyzer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v=2.2">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Analysis details &middot; AI Image Suite</title>
+    {% include '_head.html' %}
+    <script src="/static/vendor/marked/marked.min.js"></script>
+    <script src="/static/vendor/chart.js/dist/chart.umd.js"></script>
 </head>
 
 <body class="page-history-detail">
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
         <div class="history-detail-header">
             <a href="{{ url_for('history') }}" class="back-link"><i class="fa-solid fa-arrow-left"></i> Back to
                 History</a>
@@ -26,7 +25,7 @@
             <aside class="detail-sidebar">
                 {% set is_generated = 'generation' in item.predictions_json.get('source', '') %}
                 <div class="card-image-wrapper">
-                    <img src="{{ url_for('generated_file' if is_generated else 'uploaded_file', filename=item.filename) }}"
+                    <img src="{{ history_image_url(item.filename, is_generated) }}"
                         alt="Analyzed Image" class="detail-image zoomable">
                     <span class="card-badge {{ 'badge-generated' if is_generated else 'badge-analyzed' }}">
                         {{ '✨ Generated' if is_generated else '📊 Analyzed' }}
@@ -73,8 +72,7 @@
 
                 <div class="detail-actions">
                     <div class="detail-meta">
-                        <small><i class="fa-solid fa-calendar"></i> {{ item.upload_timestamp.strftime('%Y-%m-%d
-                            %H:%M:%S') if item.upload_timestamp else 'Unknown' }}</small>
+                        <small><i class="fa-solid fa-calendar"></i> {{ item.upload_timestamp.strftime('%b %d, %Y at %H:%M') if item.upload_timestamp else 'Unknown' }}</small>
                     </div>
 
                     <a href="{{ url_for('download_pdf', record_id=item.id) }}" class="btn btn-outline w-100 mb-2">
@@ -99,7 +97,7 @@
                     </div>
                     <div class="add-tag-input-group">
                         <input type="text" id="detail-tag-input" placeholder="Add custom tag..." aria-label="Add tag">
-                        <button id="detail-add-tag-btn" data-id="{{ item.id }}"><i
+                        <button id="detail-add-tag-btn" aria-label="Add tag" data-id="{{ item.id }}"><i
                                 class="fa-solid fa-plus"></i></button>
                     </div>
                 </div>
@@ -637,23 +635,6 @@
             console.log('[DEBUG] Charts initialized');
         }
 
-        // Theme Switcher Logic
-        const themeSwitcher = document.getElementById('theme-switcher');
-        if (themeSwitcher) {
-            // Init from storage
-            const currentTheme = localStorage.getItem('theme');
-            if (currentTheme) {
-                document.documentElement.setAttribute('data-theme', currentTheme);
-                if (currentTheme === 'dark') themeSwitcher.checked = true;
-            }
-
-            // Toggle
-            themeSwitcher.addEventListener('change', (e) => {
-                const theme = e.target.checked ? 'dark' : 'light';
-                document.documentElement.setAttribute('data-theme', theme);
-                localStorage.setItem('theme', theme);
-            });
-        }
 
         // Simple Tab Switching Logic
         let chartsInitialized = false;

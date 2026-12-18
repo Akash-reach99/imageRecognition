@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 · AI provider fallback</title>
+<link rel="stylesheet" href="../style.css">
+<script defer src="../theme.js"></script>
+<script defer src="lesson.js"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="../index.html"><span aria-hidden="true">←</span> Learning Center</a><button id="theme">Dark mode</button></nav></header>
+<main>
+<p class="label">Lesson 01 &nbsp; / &nbsp; Python</p>
+<h1>AI provider fallback</h1>
+<p class="lead">A fallback gives a request a second chance. In this project, Groq gets the first try. If it can’t answer, the app can ask Gemini instead.</p>
+<div class="jump"><a href="#lab">Simulation</a><a href="#python">Code walkthrough</a><a href="#project">Project files</a><a href="#practice">Practice</a></div>
+<section id="lab" class="panel">
+<div class="row"><h2>Follow a request</h2><span class="offline">Offline simulation</span></div>
+<p>Imagine asking “What shapes are in this picture?” Choose a scenario and watch the highlighted lines below.</p>
+<div class="choices" role="group" aria-label="Choose a scenario">
+<button data-case="0" aria-pressed="false">Groq succeeds</button>
+<button data-case="1" aria-pressed="true">Gemini takes over</button>
+<button data-case="2" aria-pressed="false">Both time out</button>
+</div>
+<div class="flow">
+<div class="node"><strong class="shapes" aria-label="Red circle and blue square"><i></i><i></i></strong><small>Image request</small></div>
+<span class="arrow">→</span>
+<div id="groq" class="node"><strong>Groq</strong><small>First choice</small></div>
+<span class="arrow" id="branch">→</span>
+<div id="gemini" class="node"><strong>Gemini</strong><small>Backup</small></div>
+<span class="arrow">→</span>
+<div id="result" class="node"><strong>Result</strong><small>Waiting</small></div>
+</div>
+<div class="trace">
+<div class="editor"><div class="bar">demo.py <span>analyze()</span></div><pre><code><span data-line="1">def analyze(groq, gemini):</span><span data-line="2">    for name, call in [("Groq", groq), ("Gemini", gemini)]:</span><span data-line="3">        print("Trying", name)</span><span data-line="4">        try:</span><span data-line="5">            answer = call()</span><span data-line="6">        except TimeoutError:</span><span data-line="7">            print(name, "timed out")</span><span data-line="8">            continue</span><span data-line="9">        if answer and answer.strip():</span><span data-line="10">            return answer, name</span><span data-line="11">    return "AI service unavailable. Try again later.", None</span></code></pre></div>
+<div class="console"><div class="bar">Console <button id="again">↻ Replay</button></div><pre id="log" aria-live="polite"></pre></div>
+</div>
+<p id="why" role="status"></p>
+</section>
+<section id="python">
+<p class="label">Read the code</p><h2>Why does the second call run?</h2>
+<p>In Python, <code>success</code> passes a function along. <code>success()</code> runs it immediately. Passing functions lets the loop decide whether it needs the second one.</p>
+<dl>
+<dt>1–2</dt><dd><code>analyze</code> accepts two functions. The loop pairs each name with a function and tries them in order.</dd>
+<dt>3–5</dt><dd>Print the provider’s name. Inside <code>try</code>, run just that provider with <code>call()</code>.</dd>
+<dt>6–8</dt><dd>If the call raises <code>TimeoutError</code>, print the reason. <code>continue</code> skips the remaining lines of this loop iteration and tries the next provider.</dd>
+<dt>9–10</dt><dd>Check that the answer contains text after removing surrounding whitespace. <code>return</code> ends the entire function immediately, so a successful Groq request never reaches Gemini.</dd>
+<dt>11</dt><dd>If the loop finishes without an answer, return a friendly error and <code>None</code> to indicate that no provider succeeded.</dd>
+</dl>
+<h3>Run it yourself</h3>
+<p>Open PowerShell in the project folder and run this command. The <a href="demo.py">Python file</a> uses two pretend providers and prints all three outcomes. It needs only Python 3.</p>
+<pre class="command">python learning/01-ai-fallback/demo.py</pre>
+<details><summary>See the complete runnable code</summary><pre class="command">"""Run with Python 3. This demo sends no data and uses no API keys."""
+
+
+def analyze(groq, gemini):
+    for name, call in [("Groq", groq), ("Gemini", gemini)]:
+        print("Trying", name)
+        try:
+            answer = call()
+        except TimeoutError:
+            print(name, "timed out")
+            continue
+        if answer and answer.strip():
+            return answer, name
+    return "AI service unavailable. Try again later.", None
+
+
+def success():
+    return "A red circle and a blue square."
+
+
+def timeout():
+    raise TimeoutError()
+
+
+if __name__ == "__main__":
+    for first, second in [(success, success), (timeout, success), (timeout, timeout)]:
+        answer, provider = analyze(first, second)
+        print("Provider:", provider)
+        print("Result:", answer)
+        print()</pre></details>
+</section>
+<section id="project">
+<p class="label">Inside AI Image Suite</p><h2>From simulation to the real app</h2>
+<p>With <code>AI_PROVIDER=auto</code>, each new request starts with Groq again. Switching providers can send the same image or prompt to both services and use quota on each. This lesson makes no requests.</p>
+<ul>
+<li><a href="../../app/services/ai_provider.py">ai_provider.py</a> — Find <code>_run</code>. It also skips unavailable providers and handles exceptions, blank replies and recognized error messages. The <code>groq</code> and <code>gemini</code> settings each restrict it to a single service.</li>
+<li><a href="../../app/services/groq_processor.py">groq_processor.py</a> — Sends the first request to Qwen 3.8 27B.</li>
+<li><a href="../../app/services/gemini_processor.py">gemini_processor.py</a> — Uses Gemini 3.5 Flash-Lite for the backup attempt.</li>
+<li><a href="../../app/routes/analysis.py">analysis.py</a> — Uses the returned provider name to interpret OCR text boxes. Groq receives horizontal coordinates first, Gemini vertical coordinates first.</li>
+</ul>
+<h3>Two mistakes to avoid</h3>
+<p>Calling both functions before the loop wastes a request. Returning immediately inside <code>except</code> prevents the backup from running. Try replacing <code>continue</code> with <code>return "Stopped", None</code> in a copy of the demo and compare the second scenario.</p>
+</section>
+<section id="practice" class="panel"><p class="label">Check your understanding</p>
+<h2>Groq returns three spaces. What happens?</h2>
+<div class="choices" role="group" aria-label="Practice answers"><button data-answer="0">Return the spaces</button><button data-answer="1">Try Gemini</button><button data-answer="2">Stop immediately</button></div>
+<p id="feedback" role="status">Choose an answer, then check line 9.</p>
+<details><summary>What if Gemini also returns a blank reply?</summary><p>Neither answer passes line 9. The loop ends and line 11 returns the error with no provider.</p></details>
+<details><summary>Does a wrong caption trigger fallback?</summary><p>A normal text response passes the check even if the description is inaccurate. Checking availability and checking accuracy are separate tasks.</p></details>
+</section>
+<footer><strong>Quick revision</strong><p>Try providers in order. Skip failed attempts. Return the first usable answer. Show a clear error only after all attempts fail.</p><a href="../index.html">← Back to Learning Center</a></footer>
+</main></body></html>

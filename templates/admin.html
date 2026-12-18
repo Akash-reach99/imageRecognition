@@ -4,15 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <title>Administration &middot; AI Image Suite</title>
+    {% include '_head.html' %}
 </head>
 
 <body class="page-admin">
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
         <hgroup class="admin-header">
             <h1><i class="fa-solid fa-gauge-high"></i> Admin Dashboard</h1>
             <p>Overview of system performance and user management.</p>
@@ -52,13 +51,7 @@
                 </div>
             </article>
 
-            <article class="admin-stat-card stat-storage">
-                <div class="stat-icon"><i class="fa-solid fa-database"></i></div>
-                <div class="stat-content">
-                    <span class="stat-number">{{ storage_mb }} MB</span>
-                    <span class="stat-label">Storage Used</span>
-                </div>
-            </article>
+
         </section>
 
         <!-- Recent Activity Feed -->
@@ -68,11 +61,13 @@
             <div class="activity-list">
                 {% for item in recent_activity %}
                 <div class="activity-item">
-                    <img src="/uploads/{{ item.filename }}" alt="thumb" class="activity-thumb"
+                    {% if item.filename %}
+                    <img src="{{ history_image_url(item.filename, item.generated) }}" alt="thumb" class="activity-thumb"
                         onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect fill=%22%23ccc%22 width=%2240%22 height=%2240%22/></svg>'">
+                    {% endif %}
                     <div class="activity-info">
                         <strong>{{ item.username }}</strong>
-                        <small>analyzed an image</small>
+                        <small>{{ "generated" if item.generated else "analyzed" }} an image</small>
                     </div>
                     <span class="activity-time">{{ item.uploaded_at }}</span>
                 </div>
@@ -98,7 +93,7 @@
                 </div>
             </div>
 
-            <div class="table-wrapper">
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Users">
                 <table role="grid" id="usersTable">
                     <thead>
                         <tr>
@@ -142,13 +137,13 @@
                             <td class="text-right">
                                 {% if user.id != current_user.id %}
                                 <div class="action-buttons">
-                                    <form method="POST" action="{{ url_for('toggle_admin', user_id=user.id) }}">
+                                    <form method="POST" action="{{ url_for('toggle_admin', user_id=user.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                                         <button type="submit" class="action-btn" data-tooltip="Toggle Admin">
                                             <i class="fa-solid fa-user-shield"></i>
                                         </button>
                                     </form>
                                     <form method="POST" action="{{ url_for('delete_user', user_id=user.id) }}"
-                                        onsubmit="return confirm('Delete {{ user.username }}?');">
+                                        onsubmit="return confirm('Delete {{ user.username }}?');"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                                         <button type="submit" class="action-btn delete" data-tooltip="Delete">
                                             <i class="fa-solid fa-trash"></i>
                                         </button>
@@ -167,18 +162,6 @@
     </main>
 
     <script>
-        // Theme Logic
-        const themeSwitcher = document.getElementById('theme-switcher');
-        if (themeSwitcher) {
-            themeSwitcher.addEventListener('change', () => {
-                const theme = themeSwitcher.checked ? 'dark' : 'light';
-                document.documentElement.setAttribute('data-theme', theme);
-                localStorage.setItem('theme', theme);
-            });
-            const savedTheme = localStorage.getItem('theme') || 'light';
-            document.documentElement.setAttribute('data-theme', savedTheme);
-            themeSwitcher.checked = savedTheme === 'dark';
-        }
 
         // User Search
         const searchInput = document.getElementById('userSearch');

@@ -4,28 +4,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Color Palette Generator</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <title>Color palette &middot; AI Image Suite</title>
+    {% include '_head.html' %}
 </head>
 
 <body class="page-palette">
 
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
         <article>
             <hgroup>
-                <h2>Perceptual Palette Generator</h2>
-                <p>Upload an image to extract its 10 most dominant colors, calculated using the LAB color space for
-                    human perception.</p>
+                <h1>Color palette</h1>
+                <p>Extract ten dominant colors from an image and copy their hex codes.</p>
             </hgroup>
             <form id="palette-form">
                 <label for="file" class="drop-zone">
-                    <span class="drop-zone-prompt">Drag & Drop an image or</span>
-                    <input type="button" value="Click to Upload" class="secondary"
+                    <span class="drop-zone-prompt">Drop an image here or</span>
+                    <input type="button" value="Choose image" class="secondary"
                         onclick="document.getElementById('file').click();" />
-                    <span id="file-input-filename" class="file-input-filename">No file selected</span>
+                    <span id="file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
                 </label>
                 <input type="file" id="file" name="file" required class="hidden" accept="image/*">
                 <div class="image-preview-container hidden">
@@ -105,7 +103,7 @@
         </div>
     </main>
 
-    <script src="{{ url_for('static', filename='palette.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/palette.js') }}"></script>
 </body>
 
 </html>

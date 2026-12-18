@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 544">
+<title>Sunset over a mountain lake with a solitary orange sailboat</title>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#62b2cb"/><stop offset=".5" stop-color="#fce1b5"/><stop offset="1" stop-color="#f88b52"/></linearGradient>
+<linearGradient id="lake" x2=".32" y2="1"><stop stop-color="#a0dad2"/><stop offset=".58" stop-color="#23879b"/><stop offset="1" stop-color="#104463"/></linearGradient>
+<linearGradient id="light" x2="0" y2="1"><stop stop-color="#fff2ca"/><stop offset="1" stop-color="#ff763f" stop-opacity="0"/></linearGradient>
+<filter id="paper"><feTurbulence baseFrequency=".58" numOctaves="3" stitchTiles="stitch"/></filter>
+<path id="tree" d="M0 0l-5 26 3-3-8 21 6-3-10 23 7-5-11 26 14-6-10 15 11-4v10h6V90l13 5-9-15 11 5L8 60l7 4L5 40l6 5-8-23 3 5z"/>
+<g id="grove"><use href="#tree" transform="translate(0 32) scale(.7)"/><use href="#tree" x="16"/><use href="#tree" transform="translate(33 23) scale(.8)"/><use href="#tree" x="52" y="6"/><use href="#tree" transform="translate(69 50) scale(.52)"/></g>
+<pattern id="waves" width="180" height="38" patternUnits="userSpaceOnUse"><path d="M8 5h62l-30 2zm100 14 68 1-37 2zM1 30h42l-18 2zm64-8h30l-12 1z" fill="#d7faff" opacity=".33"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h760v544H0z"/>
+<circle cx="516" cy="151" r="76" fill="#fff4cc"/>
+<path fill="#fff3d6" opacity=".75" d="M0 91l115-4 26-5 34 1 20 5 111 6H0zm380 65 105-7 46 7zm380-58-98 1-18 4-28-2-22 5-72 5h238zM99 145l82-3 21-5 40 5 122 4z"/>
+<path fill="#f6a771" d="M0 190 149 135 250 200 328 156 368 178 415 169 464 205 579 132 612 152 647 130 760 161V320H0z"/>
+<path fill="#d87b5f" d="M230 253 362 175 379 196 419 174 431 198 455 210 492 207 527 190 553 188 621 138 760 235V338H0z"/>
+<path fill="#426986" d="M0 128 71 160 121 134 147 145 222 68 258 118 275 126 319 187 352 194 417 233 457 256 552 222 630 183 693 107 760 155V345H0z"/>
+<path fill="#ffba81" d="M222 68 258 118 275 126 319 187 352 194 417 233 359 213 299 201 265 161 254 164 235 123 218 103 173 139zM693 107l67 48v80l-57-77 4 18-18-36-45 45z"/>
+<path fill="#fff1ce" d="M154 137 222 68 258 118 275 126 294 154 252 131 227 96 234 121 214 109 186 139 195 119zm491 29 48-59 32 23 13 24-40-31-10 11-3-5z"/>
+<path fill="#294e6d" d="M0 127 99 173 140 162 181 179 218 110 207 171 181 203 243 164 267 207 389 268 467 275 575 232 620 230 696 157 760 186V340H0z"/>
+<path fill="#1c4257" d="M0 169 96 228 158 234 220 262 299 265 375 298 527 287 652 242 760 219V346H0z"/>
+<path fill="url(#lake)" d="M0 312h760v232H0z"/>
+<path fill="url(#light)" d="m461 312 106 1-45 5 64 8-52 5 49 8-57 3 53 10-67 4 95 6-61 5 39 11-81 8 100 6-101 5 63 14-144 1 69-9-71-5 56-11-65-9 72-5-47-11 50-4-42-8 50-6-38-6 39-7-61-6z"/>
+<path fill="url(#waves)" d="M0 313h760v231H0z"/>
+<g fill="#10394c"><path d="M0 209 104 265 186 282 205 296 322 315 106 325 0 361zm760 40-91 37-119 27 210 14z"/>
+<use href="#grove" transform="translate(0 151) scale(1.2)"/><use href="#grove" transform="translate(80 236) scale(.67)"/><use href="#grove" transform="translate(132 252) scale(.59)"/><use href="#grove" transform="translate(181 280) scale(.29)"/><use href="#grove" transform="translate(207 291) scale(.19)"/><use href="#grove" transform="translate(670 226) scale(.77)"/><use href="#grove" transform="translate(615 268) scale(.42)"/></g>
+<g fill="#092b3b"><path d="M0 366 62 390 181 403 257 438 338 457 380 491 514 544H0zm760 34-90 21-37 51-103 72h230z"/>
+<use href="#grove" transform="translate(-18 89) scale(3.5)"/><use href="#grove" transform="translate(111 282) scale(1.67)"/><use href="#grove" transform="translate(226 351) scale(1.22)"/><use href="#grove" transform="translate(607 357) scale(1.4)"/><use href="#grove" transform="translate(667 188) scale(2.5)"/>
+<path d="M330 102q11-4 19 5 7-11 21-8-13 1-20 15-10-11-20-12zm41-19q9-3 15 3 3-7 14-8-8 4-13 13-6-6-16-8z"/></g>
+<path d="m402 399 84 2-41 6-17 6 24 4-34 3 28 5-22 6 8 12-16-22z" fill="#ff8858" opacity=".6"/>
+<path d="M397 389h94l-18 12h-63zM444 283h3v109h-3z" fill="#102c40"/>
+<path fill="#ff542e" d="m440 283-5 98h-48q30-45 53-98"/>
+<path fill="#fff5d9" d="m451 306 39 75h-39z"/>
+<path filter="url(#paper)" opacity=".11" d="M0 0h760v544H0z"/>
+</svg>

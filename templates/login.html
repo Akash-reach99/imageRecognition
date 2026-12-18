@@ -3,18 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - AI Powerd Image Analyzer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <title>Log in &middot; AI Image Suite</title>
+    {% include '_head.html' %}
 </head>
 <body class="page-auth">
     {% include '_nav.html' %}
 
-    <main class="container page-wrapper auth-container">
+    <main id="content" class="container page-wrapper auth-container">
+        {% include '_auth_preview.html' %}
         <article class="auth-card">
             <hgroup style="text-align: center; margin-bottom: 2rem;">
-                <h1>Welcome Back</h1>
-                <p>Sign in to access your AI dashboard.</p>
+                <h1>Welcome back</h1>
+                <p>Log in to your image workspace.</p>
             </hgroup>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
@@ -36,7 +36,7 @@
             </div>
 
             <!-- Form 1: Password Login -->
-            <form method="POST" action="{{ url_for('login') }}" id="form-password-login" class="auth-form">
+            <form method="POST" action="{{ url_for('login', next=request.args.get('next')) }}" id="form-password-login" class="auth-form"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                 <input type="hidden" name="login_type" value="password">
                 
                 <label for="username">
@@ -55,11 +55,11 @@
                     </div>
                 </label>
                 
-                <button type="submit" class="contrast">Login with Password</button>
+                <button type="submit" class="contrast">Log in</button>
             </form>
 
             <!-- Form 2: OTP Login (Hidden by default) -->
-            <form method="POST" action="{{ url_for('login') }}" id="form-otp-login" class="auth-form hidden">
+            <form method="POST" action="{{ url_for('login', next=request.args.get('next')) }}" id="form-otp-login" class="auth-form hidden"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                 <input type="hidden" name="login_type" value="otp">
                 
                 <div class="info-box">
@@ -106,18 +106,6 @@
                 formPass.classList.add('hidden');
             });
 
-            // Theme Switcher Logic (Keep existing)
-            const themeSwitcher = document.getElementById('theme-switcher');
-            if (themeSwitcher) { 
-                themeSwitcher.addEventListener('change', () => {
-                    const theme = themeSwitcher.checked ? 'dark' : 'light';
-                    document.documentElement.setAttribute('data-theme', theme);
-                    localStorage.setItem('theme', theme);
-                });
-                const savedTheme = localStorage.getItem('theme') || 'light';
-                document.documentElement.setAttribute('data-theme', savedTheme);
-                themeSwitcher.checked = savedTheme === 'dark';
-            }
         });
     </script>
 </body>

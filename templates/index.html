@@ -1,92 +1,44 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Powerd Image Analyzer</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-</head>
-<body class="page-landing"> 
-    {% include '_nav.html' %}
-
-    <main class="container page-wrapper">
-        <section class="hero-section">
-            <hgroup>
-                <h1>AI Powerd Image Analyzer</h1>
-                <p>Analyze, generate, and understand your images with a powerful set of AI tools. Get deep insights, create new art, and find the perfect color palette, all in one place.</p>
-            </hgroup>
-            <a href="{{ url_for('dashboard') }}" role="button" class="hero-cta-button">
-                Get Started 
-                <i class="fa-solid fa-arrow-right-long" style="margin-left: 0.5rem;"></i>
-            </a>
-        </section>
-
-        <section class="feature-grid">
-            
-            <a href="/analyzer" class="feature-card-link">
-                <article class="feature-card">
-                    <div class="card-icon-wrapper" style="--icon-bg: #e6f0ff; --icon-color: #0d6efd;">
-                        <i class="fa-solid fa-microscope"></i>
-                    </div>
-                    <hgroup>
-                        <h3>AI Image Analyzer</h3>
-                        <p>Upload an image for a deep analysis. Get AI captions, object detection, segmentation masks, extracted text (OCR), and more.</p>
-                    </hgroup>
-                    <div class="card-footer-link">
-                        Go to Analyzer <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </article>
-            </a>
-
-            <a href="/palette_generator" class="feature-card-link">
-                <article class="feature-card">
-                    <div class="card-icon-wrapper" style="--icon-bg: #fff0e6; --icon-color: #ff7f0e;">
-                        <i class="fa-solid fa-palette"></i>
-                    </div>
-                    <hgroup>
-                        <h3>Palette Generator</h3>
-                        <p>Extract a beautiful 10-color palette from any image, calculated using the LAB color space for perceptual accuracy.</p>
-                    </hgroup>
-                    <div class="card-footer-link">
-                        Go to Palette <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </article>
-            </a>
-
-            <a href="/generate" class="feature-card-link">
-                <article class="feature-card">
-                    <div class="card-icon-wrapper" style="--icon-bg: #e6fcf5; --icon-color: #198754;">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    </div>
-                    <hgroup>
-                        <h3>AI Image Generator</h3>
-                        <p>Create new images from scratch. Just write a text prompt and let the AI bring your idea to life using Stable Diffusion.</p>
-                    </hgroup>
-                    <div class="card-footer-link">
-                        Go to Generate <i class="fa-solid fa-chevron-right"></i>
-                    </div>
-                </article>
-            </a>
-
-        </section>
-    </main>
-    
-    <script>
-        // Simple theme switcher logic
-        document.addEventListener('DOMContentLoaded', () => {
-            const themeSwitcher = document.getElementById('theme-switcher');
-            if (themeSwitcher) { 
-                themeSwitcher.addEventListener('change', () => {
-                    const theme = themeSwitcher.checked ? 'dark' : 'light';
-                    document.documentElement.setAttribute('data-theme', theme);
-                    localStorage.setItem('theme', theme);
-                });
-                const savedTheme = localStorage.getItem('theme') || 'light';
-                document.documentElement.setAttribute('data-theme', savedTheme);
-                themeSwitcher.checked = savedTheme === 'dark';
-            }
-        });
-    </script>
-</body>
-</html>
+{% extends '_base.html' %}
+{% block title %}AI Image Suite · Analyze, edit and generate images{% endblock %}
+{% block content %}
+<section class="suite-hero" aria-labelledby="intro-title">
+    <div class="suite-intro">
+        <div class="suite-kicker"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI-powered image tools</div>
+        <h1 id="intro-title">Image processing<br><em>made simple.</em></h1>
+        <p>Detect objects, read text, extract colors and remove backgrounds. Or turn a prompt into a new image.</p>
+        <div class="hero-actions">
+            <a class="suite-cta" href="{{ url_for('analyzer') if current_user.is_authenticated else url_for('login', next=url_for('analyzer')) }}">Analyze an image <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a class="browse-tools" href="#tools"><i class="fa-solid fa-grip" aria-hidden="true"></i> Explore tools</a>
+        </div>
+    </div>
+    <div class="demo-stage">
+        <figure class="demo" data-view="objects" aria-label="Interactive example with sample labels">
+            <div class="demo-frame">
+                <img src="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}" width="1536" height="1024" alt="Orange SUV beside a turquoise lake in the mountains" fetchpriority="high">
+                <span class="sample-label">Sample preview</span>
+                <button type="button" class="demo-expand" aria-label="Enlarge sample image" aria-haspopup="dialog"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
+                <div class="tagbox tree"><span>Tree <b>96%</b></span></div>
+                <div class="tagbox vehicle"><span>Car <b>99%</b></span></div>
+                <div class="demo-colors" hidden>
+                    {% for color in ['#132D34','#15888F','#98BFE9','#FFE3BB','#E05C13'] %}
+                    <button type="button" style="--sample:{{ color }}" aria-label="Copy {{ color }}" title="Copy {{ color }}" data-color="{{ color }}"></button>
+                    {% endfor %}
+                    <output aria-live="polite">Choose a color to copy</output>
+                </div>
+            </div>
+            <figcaption>
+                <div role="group" aria-label="Sample image views">
+                    {% for key,icon,label in [('original','image','Original'),('objects','vector-square','Objects'),('palette','palette','Palette'),('mono','circle-half-stroke','Mono')] %}
+                    <button type="button" aria-pressed="{{ 'true' if key == 'objects' else 'false' }}" data-view="{{ key }}"><i class="fa-solid fa-{{ icon }}" aria-hidden="true"></i> {{ label }}</button>
+                    {% endfor %}
+                </div>
+            </figcaption>
+        </figure>
+        <dialog class="demo-dialog" aria-label="Enlarged sample image"></dialog>
+    </div>
+</section>
+<section aria-labelledby="tools-title" id="tools">
+    <h2 class="suite-section" id="tools-title">Explore the tools</h2>
+    {% include '_tools.html' %}
+</section>
+{% endblock %}

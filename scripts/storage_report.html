@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Local media audit · AI Image Suite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fa;color:#162b41;font:16px/1.5 "Segoe UI",sans-serif}
+main{width:min(1120px,94%);margin:34px auto}
+header,.toolbar,.cards{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{color:#146460;font-weight:650}
+small{font-size:13px;font-weight:500}
+h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.04em;margin:22px 0 0}
+p{margin:5px 0 20px;color:#475c6d}
+section,.list,details{border:1px solid #d8e1ea;background:white;border-radius:12px}
+section{flex:1 1 205px;padding:17px;color:#476077;font-size:14px}
+section:last-child{background:#e0f6ed;color:#155e58;border-color:#b6ddd4}
+strong{display:block;font-size:32px;color:#112e43;font-variant-numeric:tabular-nums}
+details{padding:14px 18px;margin:16px 0}
+summary{cursor:pointer;font-weight:600}
+ul{margin-bottom:0}
+.toolbar{padding:16px}
+input,select{font:inherit;color:inherit;background:white;border:1px solid #b5c5d2;border-radius:7px;padding:8px;max-width:100%}
+input{flex:1 1 220px}
+.scroll{max-height:60vh;overflow:auto;border-radius:0 0 12px 12px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:12px;border-top:1px solid #e4eaf0}
+th{position:sticky;top:0;background:#20394f;color:white;text-align:left}
+td:first-child{overflow-wrap:anywhere;width:52%;min-width:180px;font:13px/1.5 Consolas,monospace}
+td:last-child,th:last-child{text-align:right}
+tr[data-twin="1"] td:nth-child(2){color:#126558;font-weight:600}
+tbody tr:hover{background:#eef6fb}
+</style>
+</head>
+<body><main>
+<header>AI IMAGE SUITE / LOCAL AUDIT <small>$date · Read only</small></header>
+<h1>Image storage</h1>
+<p>$folders</p>
+<div class="cards">$cards</div>
+<details open>
+<summary>How to read the results</summary>
+<p>Files in the same group match by size and SHA-256 hash. Extra copies count all but one file per group. The $groups groups can include files used by different accounts.</p>
+<p>A linked twin is an identical file that the app references. Unlinked files may still be valuable, especially older edits or cloud copies. The totals overlap. Review before deleting anything.</p>
+<ul>$notes</ul>
+</details>
+<div class="list">
+<div class="toolbar">
+<select aria-label="File category" id="category">
+<option value="all">All files</option>
+<option value="twin">Unlinked with a linked twin</option>
+<option value="duplicate">All matching groups</option>
+<option value="unlinked">No app reference</option>
+<option value="linked">Linked files</option>
+</select>
+<input id="query" type="search" aria-label="Find a path or group" placeholder="Search paths or enter a group number">
+<output id="count" aria-live="polite"></output>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Local path</th><th>App reference</th><th>Group</th><th>KiB</th></tr></thead>
+<tbody>$rows</tbody>
+</table></div></div>
+<p><small>This report includes local filenames across accounts. Keep it private. Run the audit again after changes.</small></p>
+</main>
+<script>
+const category=document.getElementById('category');
+const query=document.getElementById('query');
+const rows=Array.from(document.querySelectorAll('tbody tr'));
+function filterRows(){
+  const term=query.value.trim().toLowerCase();
+  let count=0;
+  for(const row of rows){
+    const {group,linked,twin}=row.dataset;
+    const matches={all:true,twin:twin==='1',duplicate:group!=='0',unlinked:linked==='0',linked:linked==='1'};
+    const found=/^[0-9]+$$/.test(term) ? group===term : row.cells[0].textContent.toLowerCase().includes(term);
+    row.hidden=!(matches[category.value] && found);
+    if(!row.hidden) count++;
+  }
+  document.getElementById('count').textContent=count+' of '+rows.length;
+}
+category.addEventListener('change',filterRows);
+query.addEventListener('input',filterRows);
+filterRows();
+</script></body></html>

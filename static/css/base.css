@@ -3,7 +3,7 @@
    =========================================== */
 
 /* --- Import Pico.css --- */
-@import "https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css";
+@import "../vendor/pico/css/pico.min.css";
 
 /* --- 3. General Body & Layout --- */
 body {

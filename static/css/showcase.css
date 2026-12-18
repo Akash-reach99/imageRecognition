@@ -1,0 +1,224 @@
+/* Public demo and the shared image tool gallery */
+.suite-home {
+    background:radial-gradient(ellipse at 76% 24%,color-mix(in srgb,var(--brand) 10%,transparent),transparent 44%),var(--paper);
+}
+.suite-nav .suite-logo { font-size:1.24rem; line-height:1.15 }
+.suite-nav .suite-cta { font-weight:650 }
+.suite-nav .suite-links a { font-weight:550 }
+.suite-nav .suite-links a[aria-current] { box-shadow:none; font-weight:700 }
+.suite-nav .suite-links:has(a[href$="#tools"]) { gap:2.1rem }
+.suite-nav .theme-button { border-color:transparent }
+body main.suite-main { padding-bottom:12px }
+.suite-hero {
+    display:grid; align-items:center; grid-template-columns: .94fr 1.06fr; gap:4%;
+    margin:6px 0 clamp(48px,5vw,72px);
+}
+.suite-intro h1 {
+    font-size:clamp(2.5rem,4.63vw,3.95rem); font-weight:750;
+    letter-spacing:-.062em; line-height:1.065; margin:21px 0 20px; text-wrap:initial;
+}
+.suite-intro em { color:var(--brand); font-style:normal }
+.suite-intro p { max-width:445px; margin:0 0 32px; color:var(--soft); font-size:1.14rem; line-height:1.6 }
+.hero-actions { gap:12px; flex-wrap:wrap }
+.hero-actions a {
+    display:inline-flex; justify-content:center; align-items:center; gap:10px;
+    padding:.85rem 1.2rem; border-radius:11px; font-size:.96rem; font-weight:650; min-height:52px;
+}
+.hero-actions a i { font-size:.9rem }
+.hero-actions .suite-cta { box-shadow:0 6px 14px #5246e52a }
+.browse-tools { background:var(--panel); border:1px solid var(--line) }
+.browse-tools:hover { border-color:var(--brand); transform:translateY(-2px) }
+.demo-stage { min-width:0; position:relative; isolation:isolate }
+.demo-stage::before {
+    content:""; position:absolute; inset:-6% -5%; z-index:-1;
+    background:radial-gradient(color-mix(in srgb,var(--brand) 27%,transparent) 1px,transparent 1.4px) center / 16px 16px;
+    mask-image:linear-gradient(115deg,transparent 16%,black 78%); pointer-events:none;
+}
+.demo {
+    display:block; margin:0; padding:9px 9px 0; background:var(--panel);
+    border:1px solid color-mix(in srgb,var(--line) 75%,var(--panel)); border-radius:23px;
+    box-shadow:0 22px 50px -20px #22195742,0 3px 8px #11193309;
+}
+.demo-frame { position:relative; border-radius:15px; overflow:hidden; isolation:isolate }
+.demo-frame img { display:block; width:100%; height:auto; transition:filter .3s }
+.demo[data-view="mono"] img { filter:grayscale(1) contrast(1.1) }
+.demo button { margin:0; width:auto; border:none; box-shadow:none; background:transparent; padding:0; color:var(--soft) }
+.demo button:focus-visible { outline:3px solid var(--brand); outline-offset:2px }
+.demo-frame .demo-expand,.sample-label {
+    position:absolute; top:12px; z-index:1; display:grid; place-items:center;
+    color:white; background:#0f1427a8; backdrop-filter:blur(10px);
+    border-radius:8px; border:1px solid #ffffff30;
+}
+.sample-label { left:12px; font-size:.72rem; font-weight:600; padding:5px 10px }
+.demo-frame .demo-expand { right:12px; width:34px; height:34px; font-size:.93rem }
+.demo-expand:hover { background:#11162c }
+.demo figcaption { padding:9px 0; margin:0 }
+.demo figcaption [role=group] {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+    border:0; padding:0; margin:0; border-radius:0; overflow:visible; box-shadow:none;
+}
+.demo figcaption button[data-view] {
+    display:flex; justify-content:center; align-items:center; gap:8px;
+    font-size:.875rem; font-weight:600; line-height:1; padding:13px 2px;
+    border-radius:10px; white-space:nowrap; border:none; margin:0;
+}
+.demo button[data-view][aria-pressed="true"] { color:var(--brand); background:var(--tint) }
+.demo button[data-view][aria-pressed="false"]:hover { background:var(--paper); color:var(--ink) }
+.demo:not([data-view="objects"]) .tagbox { display:none }
+.tagbox {
+    --marker:#90ffc2;
+    position:absolute; border:2px solid var(--marker); border-radius:0 4px 4px;
+    box-shadow:0 0 0 1px #0002; background:#90ffc206;
+}
+.tagbox span {
+    display:flex; align-items:center; gap:7px; white-space:nowrap; position:absolute;
+    bottom:100%; left:-2px; color:#091f26; background:var(--marker); font-size:.79rem;
+    font-weight:700; border-radius:5px 5px 0 0; line-height:1.55; padding:2px 8px;
+}
+.tagbox b { font-size:.92em; font-weight:600 }
+.tree { --marker:#9fe9ff; left:7%; width:17%; top:36%; height:22.5% }
+.vehicle { top:37%; left:36.3%; width:59%; height:56% }
+.demo-colors:not([hidden]) {
+    position:absolute; display:grid; grid-template-columns:repeat(5,1fr); padding:10px;
+    width:64%; left:18%; top:50%; transform:translateY(-50%); background:var(--panel);
+    border-radius:16px; box-shadow:0 8px 22px #12254133;
+}
+.demo-colors button { height:clamp(48px,6vw,86px); background:var(--sample); border-radius:0 }
+.demo-colors button:first-child { border-radius:9px 0 0 9px }
+.demo-colors button:last-of-type { border-radius:0 9px 9px 0 }
+.demo-colors button:hover { transform:translateY(-4px) }
+.demo-colors output { grid-column:1/-1; text-align:center; font-size:.83rem; margin-top:6px; color:var(--ink) }
+dialog.demo-dialog { margin:auto; padding:0; width:min(94vw,116dvh,1100px); height:fit-content; border:0; background:none; border-radius:24px }
+.demo-dialog:not([open]) { display:none }
+.demo-dialog[open] { display:block }
+.demo-dialog::backdrop { background:#080b1dce; backdrop-filter:blur(6px) }
+html:has(.demo-dialog[open]) { overflow:hidden }
+
+/* Four editorial previews share one local image. */
+.suite-tools { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; margin:0 0 46px }
+.suite-tools a.suite-tool {
+    display:block; overflow:hidden; border:1px solid var(--line); border-radius:18px;
+    background:var(--panel); color:var(--ink); box-shadow:0 3px 9px #0f1b3705;
+}
+.suite-tool:hover { transform:translateY(-4px); box-shadow:0 12px 30px #22255014 }
+.tool-photo {
+    position:relative; overflow:hidden; aspect-ratio:2/1; isolation:isolate;
+    background:url(../showcase/tool-scenes.jpg) 0 0 / 200% 200% no-repeat;
+}
+.flowers { background-position:100% 0 }
+.planet { background-position:0 100% }
+.headphones { background-position:100% 100% }
+.plane-box { position:absolute; inset:21% 5% 27% 6%; border:1.5px solid #98ffbe; border-radius:3px }
+.plane-box::before {
+    content:"Plane"; background:#98ffbe; position:absolute; bottom:100%; left:-1px;
+    font-size:11px; line-height:1.5; font-weight:600; color:#0b2930; padding:0 6px; border-radius:4px 4px 0 0;
+}
+.flower-colors {
+    position:absolute; bottom:12%; left:20%; width:60%; height:19%; border-radius:8px; border:3px solid white;
+    background:linear-gradient(90deg,#603a16 20%,#ff5b13 20% 40%,#ff9775 40% 60%,#ffcecc 60% 80%,#ee245c 80%);
+    box-shadow:0 2px 10px #502a1540;
+}
+.cutout-grid {
+    position:absolute; inset:0 0 0 72%; border-left:2px solid white;
+    background:repeating-conic-gradient(#e1e4e8 0 25%,#fff 0 50%) 0 0 / 16px 16px;
+}
+.cutout-grid::before {
+    content:"↔"; position:absolute; top:50%; left:0; transform:translate(-54%,-50%);
+    display:grid; place-items:center; width:24px; height:24px; line-height:1; border-radius:50%;
+    color:#15201d; background:white; box-shadow:0 2px 8px #0002;
+}
+.tool-description { padding:20px }
+.tool-description h3 { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:0 0 8px; font-size:1.1rem; letter-spacing:-.035em }
+.tool-description i { font-size:.86rem; transform:rotate(-45deg); color:var(--soft) }
+.suite-tool:hover :is(h3,i) { color:var(--brand) }
+.tool-description p { font-size:.91rem; line-height:1.55; margin:0; color:var(--soft) }
+.suite-footer {
+    display:flex; justify-content:space-between; width:min(1180px,92%); margin:0 auto;
+    padding:22px 0 32px; border-top:1px solid var(--line); font-size:.87rem; color:var(--soft);
+}
+.suite-footer a { color:var(--soft); text-decoration:none }
+.suite-footer a:hover { color:var(--brand) }
+
+/* Landing, workspace and tool screen sizes */
+@media(max-width:1150px) {
+    .suite-intro h1 { font-size:4.55vw }
+    .hero-actions a,.hero-actions a.suite-cta { font-size:.92rem; padding:.75rem 1rem; min-height:46px }
+    .tool-description { padding:16px }
+    .tool-description h3 { font-size:1.02rem }
+}
+@media(max-width:1050px) {
+    .suite-tools { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .suite-nav .suite-links:has(a[href$="#tools"]) { gap:8px }
+    .demo figcaption button[data-view] { font-size:.8rem; gap:5px }
+    .suite-intro p { font-size:1.02rem; margin-bottom:20px }
+    .hero-actions { gap:8px }
+    .tagbox span { font-size:.71rem }
+}
+@media(max-width:890px) {
+    .suite-hero { grid-template-columns:1fr; gap:32px; margin:10px auto 42px; max-width:660px }
+    .suite-intro { text-align:center }
+    .suite-intro h1 { font-size:clamp(2rem,8.7vw,3.65rem); margin:14px 0 }
+    .suite-intro p { margin:0 auto 22px }
+    .suite-intro :is(.hero-actions,.suite-kicker) { justify-content:center }
+    .demo-stage::before { inset:-4% -3% }
+}
+@media(max-width:760px) {
+    .suite-nav .suite-logo { font-size:1rem }
+    .suite-intro p { font-size:1rem }
+    .suite-intro .suite-kicker { font-size:.69rem }
+    .suite-tools { gap:14px }
+    .suite-section { font-size:1.45rem; margin-bottom:16px }
+    .suite-hero { margin-top:6px }
+    .suite-dashboard .overview,.suite-about .overview { background-image:linear-gradient(90deg,var(--panel) 10%,color-mix(in srgb,var(--panel) 81%,transparent)),url(../showcase/alpine-drive.jpg) }
+}
+@media(max-width:560px) {
+    .suite-tools { grid-template-columns:1fr; gap:20px }
+    .tool-description h3 { font-size:1.15rem }
+    .demo { border-radius:17px; padding:6px 6px 0 }
+    .demo-frame { border-radius:12px }
+    .demo figcaption { padding:6px 0 }
+    .demo figcaption button[data-view] { flex-direction:column; font-size:.74rem; padding:8px 0; gap:5px }
+    .demo figcaption button i { font-size:.9rem }
+    .sample-label { top:8px; left:8px; padding:3px 7px; font-size:.63rem }
+    .demo-frame .demo-expand { top:8px; right:8px; width:30px; height:30px }
+    .tagbox span { padding:1px 5px; font-size:.63rem; gap:4px }
+    .hero-actions a,.hero-actions a.suite-cta { padding:.72rem .8rem; font-size:.88rem; gap:7px }
+    .demo-colors:not([hidden]) { width:76%; left:12% }
+    .suite-intro p { font-size:.96rem; max-width:36ch }
+    .suite-nav .suite-actions { gap:6px }
+}
+@media(max-width:374px) {
+    .hero-actions a,.hero-actions a.suite-cta { padding:.65rem .75rem; font-size:.83rem }
+    .hero-actions a i { display:none }
+    .suite-nav .suite-logo { font-size:.94rem }
+}
+
+/* Login and registration share a sample image-generation result. */
+.auth-preview { display:none }
+@media(min-width:960px) {
+    body main.auth-container:has(.auth-preview) {
+        display:grid; grid-template-columns:1fr 1fr; gap:0; max-width:990px;
+        padding:0; margin:clamp(36px,6vh,76px) auto;
+        background:var(--panel); border:1px solid var(--line);
+        border-radius:22px; overflow:hidden; box-shadow:var(--lift);
+    }
+    .auth-preview { display:flex; align-items:flex-end; overflow:hidden; position:relative; isolation:isolate; padding:28px }
+    .auth-preview .auth-art {
+        position:absolute; height:101%; width:auto; aspect-ratio:2;
+        left:50%; bottom:0; transform:translateX(-50%); z-index:-1;
+        background:url(../showcase/tool-scenes.jpg) 0 100% / 200% 200%;
+    }
+    .auth-preview + article.auth-card { border:none; border-radius:0; box-shadow:none; padding:42px }
+    .prompt-preview { padding:18px 22px; background:#18102bb0; backdrop-filter:blur(14px); border:1px solid #ffffff42; border-radius:16px }
+    .prompt-preview span { color:#f5e7ff; font-size:.78rem; font-weight:600; letter-spacing:.04em }
+    .prompt-preview i { margin-right:6px }
+    .prompt-preview p { color:white; margin:8px 0 0; font-size:1.06rem; line-height:1.45 }
+}
+
+.recent-images img[hidden] { display:none }
+.recent-unavailable:not([hidden]) {
+    display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px;
+    grid-column:1/-1; border-radius:10px; aspect-ratio:1.6; width:100%;
+    color:var(--soft); background:var(--paper); font-size:.87rem; text-align:center;
+}
+.recent-unavailable i { font-size:1.4rem }

@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = ["venv", ".venv"]
+
+[tool.ruff.lint]
+select = ["F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/__init__.py" = ["F401", "I001"]
+"app/routes/__init__.py" = ["F401"]

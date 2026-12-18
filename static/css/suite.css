@@ -1,0 +1,258 @@
+/* Shared theme tokens for Pico, the existing tools and the workspace. */
+:root, [data-theme="light"] {
+    --ink:#14172b;
+    --soft:#566076;
+    --paper:#f8f9fd;
+    --panel:#fff;
+    --line:#e1e4ed;
+    --tint:#eeedff;
+    --brand:#5246e5;
+    --button:#5246e5;
+    --lift:0 9px 30px #162f5610;
+    --pico-font-size:16px;
+    --pico-line-height:1.55;
+    --pico-border-radius:10px;
+    --border-radius-lg:16px;
+    --font-size:16px;
+    --spacing:1rem;
+    --block-spacing-vertical:1.45rem;
+    --block-spacing-horizontal:1.45rem;
+    --form-element-spacing-vertical:.72rem;
+    --form-element-spacing-horizontal:.95rem;
+}
+[data-theme="dark"] {
+    --ink:#eef4ff;
+    --soft:#b0c0d6;
+    --paper:#0c1524;
+    --panel:#142238;
+    --line:#314561;
+    --brand:#b9b5ff;
+    --tint:#323059;
+    --button:#5a50dc;
+    --lift:0 9px 28px #02081226;
+}
+html[data-theme] {
+    --primary:var(--button);
+    --primary-hover:#4035c6;
+    --primary-inverse:white;
+    --pico-primary:var(--brand);
+    --pico-primary-hover:var(--brand);
+    --pico-background-color:var(--paper);
+    --background-color:var(--paper);
+    --pico-card-background-color:var(--panel);
+    --card-background-color:var(--panel);
+    --pico-card-border-color:var(--line);
+    --card-border-color:var(--line);
+    --pico-color:var(--ink);
+    --color:var(--ink);
+    --pico-muted-color:var(--soft);
+    --muted-color:var(--soft);
+    --pico-muted-border-color:var(--line);
+    --muted-border-color:var(--line);
+    --h1-color:var(--ink); --h2-color:var(--ink); --h3-color:var(--ink);
+    --h4-color:var(--ink); --h5-color:var(--ink); --h6-color:var(--ink);
+    --form-element-background-color:var(--panel);
+    --form-element-border-color:var(--line);
+    --form-element-color:var(--ink);
+    --border-radius:10px;
+    --font-family:var(--font-sans);
+    --card-box-shadow:var(--lift);
+}
+html { scroll-padding-top:88px; scroll-behavior:smooth }
+body { min-height:100vh; margin:0; -webkit-font-smoothing:antialiased }
+body :is(h1,h2,h3,h4) { letter-spacing:-.035em; line-height:1.17; text-wrap:balance }
+body h1 { font-size:clamp(1.9rem,3vw,2.55rem) }
+body h2 { font-size:1.6rem }
+body h3 { font-size:1.2rem }
+body :is(a,button,[type="button"],[type="submit"]) { transition:background-color .18s,color .18s,box-shadow .18s,transform .18s,border-color .18s }
+body :is(button,[type=submit],[type=button]) { font-weight:600; border-radius:10px }
+body :is(button,[type=submit]):active { transform:translateY(1px) }
+body article { border:1px solid var(--line); border-radius:18px; overflow-wrap:anywhere }
+body article, .suite-tool, .overview, .recent-images a { box-shadow:var(--lift); background:var(--panel) }
+body :is(.suite-nav,.suite-main) a { text-decoration:none; color:var(--ink); margin:0 }
+.skip-link { position:fixed; top:-200px; left:16px; background:var(--panel); padding:12px; z-index:5000 }
+.skip-link:focus { top:10px }
+.suite-nav {
+    display:block; position:sticky; top:0; z-index:1020;
+    background:var(--panel); border-bottom:1px solid var(--line);
+}
+.suite-inner,.suite-main,body main.page-wrapper {
+    width:min(1180px,92%); max-width:none; margin:0 auto; padding:0;
+}
+.suite-inner,.suite-links,.suite-actions,.hero-actions,.recent-heading {
+    display:flex; align-items:center; gap:1.4rem;
+}
+.suite-inner { min-height:76px; justify-content:space-between; gap:.8rem }
+.suite-nav .suite-logo { display:flex; align-items:center; gap:10px; padding:0; font-size:1.18rem; letter-spacing:-.045em; font-weight:760; white-space:nowrap }
+.suite-nav .suite-links a,.suite-actions a { font-size:.91rem; font-weight:600; padding:8px 0; white-space:nowrap }
+.suite-links { gap:clamp(.85rem,1.6vw,1.8rem) }
+.suite-nav .suite-links a { color:var(--soft) }
+.suite-nav .suite-links a:is(:hover,[aria-current]),.suite-nav .signin:hover,.hero-actions a:hover { color:var(--brand) }
+.suite-nav .suite-links a[aria-current] { box-shadow:inset 0 -2px var(--brand); border-radius:0 }
+.suite-actions { gap:1rem }
+.suite-nav .theme-button,.suite-nav .signout,#suite-menu {
+    width:38px; height:38px; display:grid; place-items:center; margin:0; padding:0;
+    cursor:pointer; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:50%; position:relative;
+}
+.suite-nav .theme-button input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer }
+.theme-button:focus-within { outline:3px solid var(--brand) }
+.theme-button input:checked + i::before { content:"\f185" }
+.suite-nav :is(.signout,.theme-button,#suite-menu):hover { background:var(--tint) }
+#suite-menu { display:none }
+body a.suite-cta {
+    display:inline-flex; align-items:center; justify-content:center; gap:.85rem;
+    background:var(--button); color:#fff; padding:.85rem 1.32rem;
+    border-radius:11px; font-weight:650; box-shadow:0 4px 10px #5246e51c;
+}
+.suite-actions a.suite-cta { padding:.59rem 1.1rem; border-radius:9px }
+body a.suite-cta:hover { background:#4035c6; color:#fff; transform:translateY(-2px) }
+body main.suite-main,body main.page-wrapper { padding-block:clamp(28px,4vw,52px) 64px }
+.suite-kicker {
+    display:flex; align-items:center; gap:.6rem;
+    color:var(--brand); font-size:.75rem; font-weight:700; letter-spacing:.115em; text-transform:uppercase;
+}
+.suite-kicker i { font-size:1rem }
+.suite-section { margin:0 0 20px; font-size:1.75rem; letter-spacing:-.045em }
+.recent-images,.suite-guide { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; margin:0 0 42px }
+.recent-images a { border:1px solid var(--line); border-radius:17px }
+.recent-images a:hover { transform:translateY(-3px); border-color:var(--brand) }
+.suite-guide p,.suite-empty { color:var(--soft); margin:0; font-size:.95rem }
+.overview { border-radius:22px; padding:clamp(24px,4vw,46px); margin-bottom:36px;
+    background:linear-gradient(90deg,var(--panel) 44%,transparent 75%),url(../showcase/alpine-drive.jpg) right 80% / 57% auto no-repeat,var(--panel);
+    border:1px solid var(--line)
+}
+.overview h1 { overflow-wrap:anywhere; margin:.6rem 0; max-width:56% }
+.overview p { color:var(--soft); margin:0 0 14px; max-width:46%; font-size:1rem }
+.recent-heading { justify-content:space-between; margin-bottom:20px }
+.recent-heading .suite-section { margin:0 }
+.suite-main .recent-heading a { color:var(--brand); font-weight:600 }
+.recent-images a { padding:10px; display:grid; gap:.5rem; grid-template-columns:1fr auto; align-items:center }
+.recent-images img { grid-column:1/-1; object-fit:cover; width:100%; aspect-ratio:1.6; border-radius:10px }
+.recent-images time { color:var(--soft); font-size:.8rem }
+.suite-empty { padding:35px 16px; border-radius:14px; border:1px dashed var(--line); text-align:center }
+.suite-guide { grid-template-columns:repeat(3,1fr); margin-bottom:20px }
+.suite-guide article { margin:0; padding:24px }
+.suite-guide h3 { margin-bottom:12px }
+
+/* Authentication, tools, and data views */
+body.page-auth { background:radial-gradient(ellipse at top,var(--tint),var(--paper) 72%) }
+body main.auth-container { max-width:490px }
+body .auth-card { padding:clamp(22px,3vw,38px); margin:0; box-shadow:var(--lift); border-radius:22px }
+.auth-card h1 { margin-bottom:.5rem; font-size:2rem }
+body .auth-card form { margin:0 }
+.auth-card form label { color:var(--ink); font-weight:550; font-size:.93rem }
+.auth-card input { font-size:1rem }
+.auth-card p:last-child { margin:0; text-align:center }
+.auth-card a,body main.page-wrapper a:not([role=button]):not(.button) { color:var(--brand) }
+.auth-card button[type=submit],.drop-zone input[type=button],body #palette-submit-btn { color:white; background:var(--button); border-color:transparent; margin-bottom:0 }
+body .login-type-toggle { border-radius:12px; margin-bottom:1.3rem }
+body .toggle-btn { margin:0; padding:.7rem .35rem; font-size:.92rem; color:var(--soft) }
+body .toggle-btn.active { background:var(--panel); color:var(--brand); box-shadow:0 1px 5px #17284818 }
+body .tool-heading { margin-bottom:28px }
+body .tool-heading h1, body .page-wrapper hgroup h1 { margin:0 0 .45rem }
+body .tool-heading p, body .page-wrapper hgroup p { color:var(--soft); font-size:1.02rem; margin:0 }
+body .tool-heading,body :is(.storage-header,.admin-header) { text-align:left }
+body .page-wrapper article { border-radius:18px; border:1px solid var(--line); box-shadow:var(--lift) }
+body .page-wrapper article:first-child { margin-top:0 }
+body .page-wrapper .drop-zone {
+    display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center;
+    padding:clamp(24px,4vw,56px) 16px; background:var(--paper); border:2px dashed var(--line);
+    border-radius:16px; text-align:center; margin:0; cursor:pointer; min-height:250px;
+}
+body .page-wrapper .drop-zone:is(:hover,.drag-over,:focus-within) { background:var(--tint); border-color:var(--brand); transform:none; box-shadow:none }
+body .page-wrapper .drop-zone-prompt { color:var(--ink); font-weight:650; font-size:1.12rem }
+body .page-wrapper .drop-zone input[type=button] { width:auto; padding:.65rem 1.25rem; margin:0 }
+body .page-wrapper .file-input-filename { color:var(--soft); font-size:.84rem; margin:0 }
+body .page-wrapper .drop-zone > i { color:var(--brand) !important; margin-bottom:4px !important }
+.page-wrapper #upload-form,.page-wrapper #palette-form { margin-bottom:0 }
+.page-wrapper #palette-submit-btn { margin-top:20px }
+.page-wrapper .progress-stepper { max-width:740px; margin:1rem auto 2rem }
+.page-wrapper .gen-tabs { max-width:480px; border-radius:14px; background:var(--panel); padding:5px; border:1px solid var(--line); gap:3px }
+.page-wrapper .gen-tab { width:50%; justify-content:center; margin:0; padding:.75rem .4rem; border:0; font-size:.92rem }
+.page-wrapper .gen-tab.active { background:var(--tint); color:var(--brand) }
+body .page-wrapper :is(.admin-stat-card,.storage-stat-card) { margin-block:0 }
+body .page-wrapper :is(.admin-stat-card,.storage-stat-card):hover { transform:translateY(-2px) }
+body .page-wrapper :is(.history-gallery-card,.storage-card) { border-radius:16px; overflow:hidden }
+.page-wrapper .grid > *, .page-wrapper section, .page-wrapper article, .page-wrapper form { min-width:0 }
+body .page-wrapper :is(h1,h2,h3,h4,p,span) { overflow-wrap:anywhere }
+.table-scroll,.page-admin article:has(table) { overflow-x:auto }
+body #global-loader-container { background:#071a32b8; backdrop-filter:blur(7px) }
+body .loader { border-color:#ffffff45; border-top-color:#fff }
+body .loader-text { margin-top:16px; font-size:1rem }
+@media (max-width:1050px) {
+    .recent-images { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    #suite-menu { display:grid }
+    .suite-links { display:none; width:100%; order:3; padding-bottom:12px }
+    .suite-links.open { display:grid; grid-template-columns:repeat(2,1fr); gap:8px }
+    .suite-nav .suite-links a { background:var(--paper); padding:10px 16px; border-radius:9px }
+    .suite-nav .suite-links a[aria-current] { box-shadow:none; background:var(--tint) }
+    .suite-inner { flex-wrap:wrap; min-height:66px }
+    .overview { background-size:100% 100%,cover; background-image:linear-gradient(90deg,var(--panel) 40%,transparent 90%),url(../showcase/alpine-drive.jpg) }
+}
+@media (max-width:760px) {
+    .suite-guide { grid-template-columns:1fr }
+    .suite-actions { gap:8px }
+    .suite-nav .suite-logo { font-size:1rem; gap:6px }
+    .suite-logo svg { width:28px }
+    .suite-nav .suite-actions a { font-size:.84rem }
+    .suite-nav a.suite-cta { padding:.5rem .75rem }
+    .suite-inner { min-height:62px; gap:6px }
+    .suite-nav .theme-button,.suite-nav .signout,#suite-menu { width:34px; height:34px; font-size:.92rem }
+    .suite-section { font-size:1.32rem }
+    .overview { background-image:linear-gradient(90deg,var(--panel) 25%,color-mix(in srgb,var(--panel),transparent 20%)),url(../showcase/alpine-drive.jpg) }
+    .overview p,.overview h1 { max-width:100% }
+    .recent-images { gap:12px }
+    body .page-wrapper article { padding:16px }
+    .page-wrapper .gen-tab { font-size:.82rem }
+    .page-wrapper .progress-stepper { padding:0; gap:5px }
+    .page-wrapper .progress-stepper .step-label { font-size:.75rem }
+    .page-wrapper .progress-stepper .step { min-width:0 }
+    .page-wrapper .progress-stepper .step-connector { min-width:6px }
+    .page-wrapper .history-detail-wrapper { display:block }
+    .page-wrapper .detail-sidebar { position:static; margin-bottom:20px }
+    .recent-images a { grid-template-columns:1fr }
+    .recent-heading a { font-size:.85rem }
+    .page-wrapper .grid { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:540px) {
+}
+@media (max-width:374px) {
+    .suite-actions a.suite-cta { display:none }
+}
+
+/* Keep controls usable in dense views. */
+.page-wrapper .gen-tabs { flex-direction:row; flex-wrap:nowrap }
+.page-wrapper .gen-tab { flex:1 1 0; min-width:0 }
+.auth-card .auth-form > label { margin-bottom:1.1rem }
+.page-wrapper .progress-stepper .step:not(.active):not(.completed) { opacity:1 }
+.page-wrapper .progress-stepper .step:not(.active):not(.completed) .step-label { color:var(--soft) }
+.page-wrapper .progress-stepper .step:not(.active):not(.completed) .step-icon { color:var(--soft); background:var(--panel); border:1px solid var(--line) }
+.page-wrapper .task-card-icon { font-size:1.1rem; color:var(--brand) }
+.page-wrapper .task-card:has(input:checked) { background:var(--tint); border-color:var(--brand) }
+.page-wrapper .task-card:has(input:focus-visible) { outline:3px solid var(--brand); outline-offset:3px }
+.page-wrapper .detail-actions { display:grid; gap:12px; margin-block:16px }
+.page-wrapper .detail-actions a { padding:.68rem; text-align:center; border:1px solid var(--line); border-radius:10px; margin:0 }
+.page-wrapper #detail-delete-btn { color:var(--error-color); background:transparent; border:1px solid currentColor; margin:0 }
+.page-wrapper .modal-tab-btn { background:var(--panel); color:var(--soft); border:none; padding:.7rem .35rem; margin:0; font-size:.88rem }
+.page-wrapper .modal-tab-btn.active { color:var(--brand); background:var(--tint) }
+.page-wrapper #detail-add-tag-btn { width:46px; flex-shrink:0; background:var(--button) }
+.page-admin .table-wrapper { overflow-x:auto; max-width:100% }
+.page-admin #usersTable { min-width:700px; white-space:nowrap; overflow-wrap:normal; table-layout:auto }
+.page-admin #usersTable * { overflow-wrap:normal; word-break:normal }
+body .page-wrapper :is(.table-wrapper, .history-detail-wrapper, .history-controls) { min-width:0 }
+@media(max-width:600px) {
+    body.page-admin #usersTable, body.page-admin #usersTable tbody { min-width:0; display:block; width:100% }
+    .page-admin #usersTable tr { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; padding-block:10px; border-bottom:1px solid var(--line) }
+    .page-admin #usersTable thead { display:block }
+    .page-admin #usersTable thead th:not(:first-child) { display:none }
+    .page-admin #usersTable thead th:first-child::after { content:" Select all"; text-transform:none; letter-spacing:normal }
+    .page-admin #usersTable td,.page-admin #usersTable th { display:block; border:0; width:auto; padding:3px; min-width:0 }
+    .page-admin #usersTable .id-cell { display:none }
+    .page-admin #usersTable td:nth-child(3) { grid-column:2/4 }
+    .page-admin #usersTable td:nth-child(4) { grid-column:2 }
+    .page-admin #usersTable td:last-child { grid-column:2/4 }
+    .page-admin #usersTable .user-details :is(strong,small) { white-space:normal; overflow-wrap:anywhere }
+    .page-admin #usersTable .user-info { display:flex; gap:10px; align-items:center }
+    .page-admin #usersTable .user-details { display:grid }
+    .page-admin .action-buttons { display:flex; gap:10px }
+}

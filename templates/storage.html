@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storage &middot; AI Image Suite</title>
+    {% include '_head.html' %}
+</head>
+
+<body class="page-storage">
+    {% include '_nav.html' %}
+
+    <main id="content" class="container page-wrapper">
+        <hgroup class="storage-header">
+            <h1><i class="fa-solid fa-hard-drive"></i> Storage Manager</h1>
+            <p>Your personal storage dashboard — <strong>{{ current_user.username }}</strong></p>
+        </hgroup>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="flash-message-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- Stats Cards -->
+        <section class="storage-stats-grid">
+            <article class="storage-stat-card stat-images">
+                <div class="stat-icon"><i class="fa-solid fa-images"></i></div>
+                <div class="stat-content">
+                    <span class="stat-number" id="statTotalImages">{{ stats.total_images }}</span>
+                    <span class="stat-label">Total Images</span>
+                </div>
+            </article>
+
+            <article class="storage-stat-card stat-size">
+                <div class="stat-icon"><i class="fa-solid fa-database"></i></div>
+                <div class="stat-content">
+                    <span class="stat-number" id="statStorageSize">{{ stats.total_size_mb }} MB</span>
+                    <span class="stat-label">Storage Used</span>
+                </div>
+            </article>
+
+            <article class="storage-stat-card stat-records">
+                <div class="stat-icon"><i class="fa-solid fa-table-list"></i></div>
+                <div class="stat-content">
+                    <span class="stat-number" id="statDbRecords">{{ stats.total_db_rows }}</span>
+                    <span class="stat-label">DB Records</span>
+                </div>
+            </article>
+        </section>
+
+        <!-- Action Bar -->
+        <section class="storage-action-bar">
+            <div class="storage-action-left">
+                <select id="storageFilter" class="storage-filter-select">
+                    <option value="all">All Items</option>
+                    <option value="last30" selected>Last 30 Items</option>
+                    <option value="7days">Last 7 Days</option>
+                    <option value="30days">Last 30 Days</option>
+                    <option value="older">Older than 30 Days</option>
+                    <option value="analyzed">Analyzed Only</option>
+                    <option value="generated">Generated Only</option>
+                </select>
+
+                <label class="storage-select-all-label" id="selectAllLabel">
+                    <input type="checkbox" id="selectAllCheckbox">
+                    <span>Select All</span>
+                </label>
+
+                <div class="storage-quick-select hidden" id="quickSelectGroup">
+                    <button type="button" class="storage-quick-btn" data-count="30">Last 30</button>
+                    <button type="button" class="storage-quick-btn" data-count="50">Last 50</button>
+                </div>
+
+                <span class="storage-selected-count hidden" id="selectedCount">0 selected</span>
+            </div>
+
+            <div class="storage-action-right">
+                <button class="storage-btn-delete hidden" id="deleteSelectedBtn" disabled>
+                    <i class="fa-solid fa-trash"></i> Delete Selected
+                </button>
+                <button class="storage-btn-clear" id="clearAllBtn">
+                    <i class="fa-solid fa-broom"></i> Clear All
+                </button>
+            </div>
+        </section>
+
+        <!-- Image Grid -->
+        {% if records %}
+        <section class="storage-grid" id="storageGrid">
+            {% for item in records %}
+            <article class="storage-card" data-id="{{ item.id }}"
+                data-date="{{ item.upload_timestamp.strftime('%Y-%m-%d') if item.upload_timestamp is not none else '' }}"
+                data-timestamp="{{ item.upload_timestamp.strftime('%Y-%m-%dT%H:%M:%S') if item.upload_timestamp is not none else '' }}"
+                data-type="{{ item.source_type|lower }}" data-size="{{ item.file_size }}">
+                <div class="storage-card-checkbox">
+                    <input type="checkbox" class="item-checkbox" value="{{ item.id }}">
+                </div>
+                <div class="storage-card-image">
+                    <img src="{{ item.image_url }}" alt="{{ item.filename }}" loading="lazy"
+                        onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22><rect fill=%22%23374151%22 width=%22200%22 height=%22200%22/><text fill=%22%239CA3AF%22 font-size=%2216%22 x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22>No Preview</text></svg>'">
+                    <span class="storage-card-badge {{ item.source_type|lower }}">{{ item.source_type }}</span>
+                </div>
+                <div class="storage-card-info">
+                    <span class="storage-card-name" title="{{ item.filename }}">{{ item.filename[:25] }}{% if
+                        item.filename|length > 25 %}...{% endif %}</span>
+                    <div class="storage-card-meta">
+                        <span class="storage-card-date">
+                            <i class="fa-regular fa-calendar"></i>
+                            {{ item.upload_timestamp.strftime('%b %d, %Y') if item.upload_timestamp is not none else
+                            'Unknown' }}
+                        </span>
+                        <span class="storage-card-size">{{ item.file_size_kb }} KB</span>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+        {% else %}
+        <section class="storage-empty-state">
+            <i class="fa-solid fa-box-open"></i>
+            <h3>No Data Found</h3>
+            <p>You haven't uploaded or generated any images yet. Start analyzing or generating images to see them here!
+            </p>
+            <a href="{{ url_for('analyzer') }}" role="button">Go to Analyzer</a>
+        </section>
+        {% endif %}
+    </main>
+
+    <!-- Confirmation Modal -->
+    <dialog id="storageModal" class="storage-modal">
+        <article>
+            <header>
+                <h3 id="modalTitle"><i class="fa-solid fa-triangle-exclamation"></i> Confirm Action</h3>
+            </header>
+            <p id="modalMessage">Are you sure?</p>
+            <footer>
+                <button class="secondary" id="modalCancel">Cancel</button>
+                <button class="storage-modal-confirm" id="modalConfirm">Confirm Delete</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- Toast Notification -->
+    <div class="storage-toast hidden" id="storageToast">
+        <i class="fa-solid fa-check-circle"></i>
+        <span id="toastMessage">Action completed</span>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/storage.js') }}"></script>
+</body>
+
+</html>

@@ -4,15 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analysis History</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <title>History &middot; AI Image Suite</title>
+    {% include '_head.html' %}
+    <script src="/static/vendor/marked/marked.min.js"></script>
 </head>
 
 <body class="page-history">
     {% include '_nav.html' %}
-    <main class="container page-wrapper">
+    <main id="content" class="container page-wrapper">
 
         <!-- History Header with Stats -->
         <header class="history-header">
@@ -40,11 +39,10 @@
         <div class="history-controls">
             <form method="GET" action="{{ url_for('history') }}" class="search-form" role="search">
                 <div class="search-input-wrapper">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
 
                     <input type="search" id="search" name="search" value="{{ search_query|default('') }}"
-                        placeholder="Search by tags, filename, or caption..." style="width: 379px;
-    position: relative;
-    top: -10px;">
+                        placeholder="Search by tags, filename, or caption...">
                 </div>
                 <button type="submit">Search</button>
                 {% if search_query %}
@@ -57,16 +55,14 @@
                 <button class="filter-btn" data-filter="analyzed">📊 Analyzed</button>
                 <button class="filter-btn" data-filter="generated">✨ Generated</button>
 
-                <div class="selection-controls" style="margin-left: auto; display: flex; gap: 0.5rem;">
+                <div class="selection-controls">
                     <button id="toggle-select-mode" class="secondary outline">
                         <i class="fa-regular fa-square-check"></i> Select
                     </button>
-                    <button id="delete-selected-btn" class="secondary outline hidden"
-                        style="--pico-color: var(--error-color); --pico-border-color: var(--error-color);">
+                    <button id="delete-selected-btn" class="secondary outline hidden history-delete-btn">
                         <i class="fa-solid fa-trash-can"></i> Delete (<span id="selected-count">0</span>)
                     </button>
-                    <button id="clear-all-history-btn" class="secondary outline"
-                        style="--pico-color: var(--error-color); --pico-border-color: var(--error-color);">
+                    <button id="clear-all-history-btn" class="secondary outline history-clear-btn">
                         <i class="fa-solid fa-trash-can"></i> Clear All
                     </button>
                 </div>
@@ -78,9 +74,7 @@
             {% for record in records %}
 
             {% set is_generated = 'generation' in record.predictions_json.get('source', '') %}
-            {% set folder = 'generated' if is_generated else 'uploads' %}
-            {% set image_url = url_for('generated_file' if is_generated else 'uploaded_file', filename=record.filename)
-            %}
+            {% set image_url = history_image_url(record.filename, is_generated) %}
 
             <div class="history-gallery-card" data-id="{{ record.id }}" data-filename="{{ record.filename }}"
                 data-image-url="{{ image_url }}"
@@ -340,7 +334,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='history.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/history.js') }}"></script>
 </body>
 
 </html>
