@@ -1,0 +1,57 @@
+# Using the image tools
+
+## Try it in a minute
+
+1. Sign in. On a phone, tap **Tools**. On a computer, click the search icon or press **Ctrl+K**. **Cmd+K** also opens search when the browser forwards the shortcut.
+2. Search for **rang** and open **Pick colors**. Tap **Try sample** to see a palette without choosing a personal photo.
+3. Tap the lake, the sky or the orange car to copy a color. Choose **RGB** or **HSL** to change its format. Export a set of colors with **CSS**, **Tailwind** or **JSON**.
+4. Open **Tools** again and search for **text nikalo** or **bg hatao**. On desktop, use the arrow keys and Enter to select a matching tool.
+
+## Read text
+
+1. Choose **Analyze → Read text → Try sample** to scan a sample assignment. The first scan loads the local English model. When a scan contains many uncertain fragments on a colorful image, the browser scans separate light and color layers. These extra passes take longer.
+2. Select **Lines** or **Words** to see text boxes. **Labels** toggles the text at the top left of each box. Labels move or hide when space is tight. Select a line to highlight it and reveal its label. **Original** hides the overlay. **Save boxes** downloads a JPEG with line boxes and labels where space permits. Object detection uses YOLO and produces a separate image.
+3. Use **Review uncertain text** to check omitted fragments, including short numbers and initials. Select a fragment to append it to your draft. **Edit text** lets you correct the text before copying or downloading a text file. These edits stay in the current view. History and PDF use the scan result.
+4. If a logo or a heading is missing, **Crop & rescan** reads the selected area and saves it as a new history entry. For a fresh scan of a previous image, open **Recent** and choose the image again.
+
+Recognition runs in the browser. The app saves the photo, text and box coordinates on its own server. A scan that includes OCR skips the automatic Cloudinary upload. OCR failures never trigger an external AI request. Other tasks selected alongside OCR, including **AI description** and **Auto tags**, still use their configured providers.
+
+The previous AI OCR route is archived in `docs/archive/ai-ocr.py.txt` for reference. The application does not import it. The local model is English only. For dense documents, crop the image into smaller sections.
+
+## Generate and edit
+
+- Open **Generate**. Choose a sample and **Use prompt**, or write a description. **Try an idea** fills in an example locally. **Improve prompt** calls the configured text provider. Use **Undo** to restore your draft before generating.
+- **From photo** uses an AI description of your reference to generate a variation. Details can change. A style preset affects both the description and the new image.
+- Auto tries Cloudflare FLUX.1 Schnell first. If it is unconfigured, times out, hits its quota or has a service outage, Auto can send the same prompt to Pollinations FLUX once. This may use Pollinations credits. A prompt rejection stops generation. The result and history record which provider generated the image and whether the backup was used.
+- To keep generation on one provider, choose Cloudflare FLUX, Pollinations FLUX, Pollinations Z-Image Turbo or Hugging Face under Model. This works for both text and photo variations. Cloudflare returns a square, so portrait and landscape outputs are center-cropped. Pollinations receives the requested dimensions directly.
+- Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for Workers AI and `POLLINATIONS_API_KEY` for Pollinations in the server's local `.env`. Restart the server after changing credentials.
+- Choose square (1024 x 1024), portrait (768 x 1024) or landscape (1024 x 768). The result shows the actual pixel dimensions returned. **Generate again** starts another request with the current controls.
+- Under **More options**, give the result a name or enable AI tags. The default tags use local prompt keywords. The original generation is saved to History. **Quick edit** previews filters and a caption on your device. Tap the preview to move the caption and choose **Save PNG** to keep the changes.
+- Open **Edit** and choose a photo or **Try sample**. Pick a crop shape, zoom in and drag the photo to reframe it. Arrow keys move the crop and Shift with an arrow key moves it one source pixel. Choosing another shape resets zoom, framing and export size.
+- Set either width or height in pixels. The other dimension follows the crop ratio. The editor limits PNGs to 16 megapixels and 8,192 pixels per side to keep browser memory use manageable. Check the output dimensions before downloading. Animated images export as a still.
+- **Remove background** sends the original to the app server. Choose transparent, a preset or a custom color. **Restore original background** keeps the crop. **Reset edits** restores the original framing and background. **Download PNG** saves the current edit to your device.
+
+## Where the photo goes
+
+| Action | What happens |
+| --- | --- |
+| Browse, drop or paste | The photo editor holds the selected file in memory. Cropping, resizing, background colors and downloading happen on the device. |
+| Camera | A touch device can offer its camera through the browser's image picker. Available options depend on the device and browser. |
+| Recent | Loads up to four analyzed or generated photos from the signed-in account through protected image routes. A missing file can appear as unavailable. |
+| Instant palette | The browser samples a smaller copy, groups similar colors and shows up to ten distinct shades. Tap the picture to sample the original image. No upload is needed for a local photo. |
+| Refine on server | Uploads the file to the app for a separate clustering pass. Results can differ from the instant preview. The server registers the upload as private media. |
+| Get name | Sends the chosen hex code for AI naming. |
+| Analyze photo | Uploads to the app and saves analysis history. Cloud storage may be enabled for tasks without OCR. Descriptions, automatic tags and follow-up questions can also send the image to an external provider. **File info** and **Objects** run on the app server without an external AI request. |
+| Change tasks | Keeps the current photo selected. Submitting again starts a new analysis and can create another history entry. |
+| Remove background | The server uses its local model and saves the transparent cutout in private processed storage. Reusing that cutout in the open editor avoids another upload. |
+| Generate | Prompt starters fill in editable text. Creating an image or requesting an AI prompt calls a provider. Creating a variation shares the reference photo with a provider. |
+
+If clipboard access is blocked, the palette shows a text box for manual copying. Browser downloads, camera capture and clipboard permissions should be checked on the target phone.
+
+## Design references and validation
+
+[Adobe Express](https://www.adobe.com/learn/express/web/remove-background) demonstrates a direct background removal action. [Canva Colors](https://www.canva.com/colors/color-palette-generator/) starts a palette from a single photo. These examples informed the task shortcuts and instant preview. [Android accessibility guidance](https://support.google.com/accessibility/android/answer/7101858?hl=en) informed the size and spacing of the touch controls.
+
+The references suggest design patterns. To check user preference, ask a first-time reviewer to extract text, copy a color and download a cutout without coaching. Record which labels they misunderstand, whether they know when an upload happens and where they need help.
+
+Run `python -m scripts.preview_ui --screens --layout-only` in the project environment for local Edge checks with temporary data. The script simulates image generation and the touch cutout response. Omit `--layout-only` to also test the local background model. Screenshots stay under `instance/`.

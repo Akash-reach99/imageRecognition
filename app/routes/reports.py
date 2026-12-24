@@ -1,6 +1,7 @@
 import json
 import os
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from flask import flash, redirect, send_file, url_for
 from flask_login import current_user, login_required
@@ -437,7 +438,7 @@ def download_pdf(record_id):
             story.append(Spacer(1, 6))
 
         # OCR Text
-        ocr_text = ocr_data["extracted_text"].replace("\n", "<br/>")
+        ocr_text = escape(ocr_data["extracted_text"]).replace("\n", "<br/>")
         story.append(Paragraph(ocr_text, styles["Normal"]))
         story.append(Spacer(1, 12))
 

@@ -1,0 +1,51 @@
+<article id="ocr-results" class="hidden">
+    <div class="ocr-image-panel">
+        <div class="ocr-toolbar">
+            <div class="ocr-options" role="group" aria-label="Show text boxes">
+                <button type="button" data-ocr-mode="lines">Lines</button>
+                <button type="button" data-ocr-mode="words">Words</button>
+                <button type="button" data-ocr-mode="off">Original</button>
+            </div>
+            <div class="ocr-view-tools">
+                <button type="button" id="ocr-labels" aria-label="Text labels" title="Show or hide text labels" aria-pressed="true"><i class="fa-solid fa-tag"></i> Labels</button>
+                <button type="button" id="ocr-expand" aria-label="Enlarge photo" title="Enlarge photo"><i class="fa-solid fa-expand"></i></button>
+            </div>
+        </div>
+        <div class="ocr-frame">
+            <div class="ocr-preview">
+                <img id="ocr-photo" alt="Scanned photo">
+                <svg id="ocr-overlay" aria-hidden="true"></svg>
+                <div id="ocr-captions" aria-hidden="true"></div>
+            </div>
+        </div>
+        <div class="ocr-image-actions">
+            <button type="button" id="ocr-crop"><i class="fa-solid fa-crop-simple"></i> Crop &amp; rescan</button>
+            <a id="ocr-download" download="text-boxes.jpg"><i class="fa-solid fa-download"></i> Save boxes</a>
+        </div>
+    </div>
+    <div class="ocr-text-panel">
+        <div class="ocr-toolbar">
+            <h3>Extracted text</h3>
+            <button type="button" class="ocr-copy" id="ocr-copy-all" aria-label="Copy all text">
+                <i class="fa-regular fa-copy"></i> Copy text
+            </button>
+        </div>
+        <p id="ocr-stats"></p>
+        <div id="ocr-detections-list" aria-label="Select a line to find it in the photo"></div>
+        <div id="ocr-edit-panel" hidden>
+            <textarea id="ocr-draft" rows="8" aria-label="Edit text to copy or download" spellcheck="false"></textarea>
+            <p>Edits apply to copying and downloading. History keeps the scan.</p>
+        </div>
+        <p id="ocr-help"></p>
+        <div class="ocr-actions">
+            <button type="button" id="ocr-edit"><i class="fa-solid fa-pen"></i> Edit text</button>
+            <button type="button" id="ocr-save"><i class="fa-solid fa-download"></i> Save .txt</button>
+        </div>
+        <details id="ocr-review" hidden>
+            <summary>Review uncertain text</summary>
+            <p>These fragments were left out. Select one to add it to your draft.</p>
+            <div id="ocr-fragments"></div>
+        </details>
+    </div>
+</article>
+<button type="button" id="ocr-more" aria-expanded="false">Photo details &amp; other tools <i class="fa-solid fa-chevron-down"></i></button>

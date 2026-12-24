@@ -2,7 +2,6 @@
 document.addEventListener('DOMContentLoaded', () => {
 
     // --- Element Selectors ---
-    const fileInput = document.getElementById('file');
     const analyzeBtn = document.getElementById('analyze-btn');
     const form = document.getElementById('upload-form');
     const globalLoader = document.getElementById('global-loader-container');
@@ -22,10 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Upload Area Selectors ---
     const uploadArticle = document.getElementById('upload-article');
-    const imagePreview = document.getElementById('image-preview');
-    const imagePreviewContainer = document.querySelector('.image-preview-container');
-    const fileInputLabel = document.getElementById('file-input-filename');
-    const dropZone = document.querySelector('.drop-zone');
     const preCropBtn = document.getElementById('pre-crop-btn'); // NEW BUTTON
 
     // --- SEGMENTATION TOOLBOX SELECTORS ---
@@ -84,44 +79,76 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentEffect = null;
 
 
-    // --- Drag and Drop ---
-    if (dropZone) {
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('drag-over'); });
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('drag-over');
-            if (e.dataTransfer.files.length > 0) {
-                const file = e.dataTransfer.files[0];
-                if (file.type.startsWith('image/')) handleFileSelect(file);
-                else alert('Please drop an image file.');
-            }
+    let ocrTools;
+    const tasks = [...form.querySelectorAll('[name="tasks"]')];
+    const presets = [...form.querySelectorAll('[data-tasks]')];
+    const note = document.getElementById('analysis-note');
+    const customize = form.querySelector('.custom-jobs');
+    customize.onclick = () => customize.setAttribute('aria-expanded', customize.getAttribute('aria-expanded') !== 'true');
+    const cloud = document.body.dataset.cloud === 'yes';
+    const sample = form.querySelector('[data-sample]');
+    const defaultSample = sample.dataset.sample;
+    const textSample = form.querySelector('[data-text-sample]').dataset.textSample;
+    function syncActions() {
+        const chosen = tasks.filter(task => task.checked).map(task => task.value);
+        sample.dataset.sample = chosen.includes('ocr') && !chosen.includes('detection') ? textSample : defaultSample;
+        presets.forEach(button => {
+            const active = button.dataset.tasks === 'all' ? chosen.length === tasks.length :
+                button.dataset.tasks === chosen.join(' ');
+            button.setAttribute('aria-pressed', String(active));
         });
-    }
-
-    // --- File Selection ---
-    function handleFileSelect(file) {
-        if (!file.type.startsWith('image/')) { alert('Please select an image file.'); return; }
-        selectedFile = file;
-        const previewUrl = URL.createObjectURL(file);
-        imagePreview.src = previewUrl;
-        imagePreviewContainer.classList.remove('hidden');
-        if (fileInputLabel) fileInputLabel.textContent = file.name;
-        analyzeBtn.disabled = false;
-        updateProgressStepper(2); // Move to "Select" step
-
-        // Sync the file input for consistency (helper for drag-and-drop)
-        if (fileInput && file instanceof File) {
-            const dataTransfer = new DataTransfer();
-            dataTransfer.items.add(file);
-            fileInput.files = dataTransfer.files;
+        customize.textContent = 'Customize tasks (' + chosen.length + ')';
+        analyzeBtn.disabled = !selectedFile || chosen.length === 0;
+        preCropBtn.hidden = !selectedFile;
+        const preset = presets.find(button => button.getAttribute('aria-pressed') === 'true');
+        const caption = {ocr:'Read text', metadata:'Show file details', detection:'Find objects', all:'Run all tasks'};
+        analyzeBtn.textContent = !selectedFile ? 'Choose a photo first' :
+            caption[preset?.dataset.tasks] || (chosen.length ? 'Analyze photo (' + chosen.length + ')' : 'Select a task');
+        const remote = chosen.some(key => ['gemini_description','imagga_tags'].includes(key));
+        if (chosen.includes('ocr')) {
+            note.textContent = 'English OCR runs on this device. The app saves your photo and text in History.' +
+                (remote ? ' Other selected AI tasks send the photo to their providers.' : ' No external upload.');
+            return;
         }
+        note.textContent = !chosen.length ? 'Select at least one task.' :
+            (remote ? 'Selected AI tools send the photo to a provider.' : 'No external AI requests for these tasks.') +
+            (cloud ? ' Cloud storage is on.' : '');
     }
-    if (fileInput) {
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files && e.target.files.length > 0) handleFileSelect(e.target.files[0]);
-        });
+    function applyPreset(button) {
+        const keys = button.dataset.tasks.split(' ');
+        tasks.forEach(task => { task.checked = keys.includes('all') || keys.includes(task.value); });
+        syncActions();
     }
+    presets.forEach(button => button.onclick = () => applyPreset(button));
+    tasks.forEach(task => task.onchange = syncActions);
+    function changeTasks() {
+        resultsSection.classList.add('hidden');
+        uploadArticle.classList.remove('hidden');
+        errorMessage.classList.add('hidden');
+        syncActions();
+        form.querySelector('.action-panel').scrollIntoView({block:'nearest'});
+    }
+    document.getElementById('reuse-photo').onclick = changeTasks;
+    const moreTools = document.getElementById('ocr-more');
+    moreTools.onclick = () => moreTools.setAttribute('aria-expanded', moreTools.getAttribute('aria-expanded') !== 'true');
+    function openTask() {
+        const key = {'#text':'ocr','#objects':'detection','#overview':'gemini_description metadata'}[location.hash];
+        if (key) {
+            applyPreset(presets.find(button => button.dataset.tasks === key));
+            if (selectedFile && uploadArticle.classList.contains('hidden')) {
+                changeTasks();
+            }
+        }
+        syncActions();
+    }
+    window.addEventListener('hashchange', openTask);
+    window.addEventListener('reselect-tool', openTask);
+    const picker = attachPhotoPicker(file => {
+        selectedFile = file;
+        errorMessage.classList.add('hidden');
+        syncActions();
+    });
+    openTask();
 
     // --- Start Over ---
     if (startOverBtn) {
@@ -132,10 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
             resultsSection.classList.remove('fade-in'); // Reset animation
             resultsContainer.classList.add('hidden');
             qaSection.classList.add('hidden');
-            fileInput.value = '';
-            if (fileInputLabel) fileInputLabel.textContent = 'JPEG, PNG, WebP or GIF';
-            imagePreview.src = '';
-            imagePreviewContainer.classList.add('hidden');
+            picker.clear();
+            form.querySelector('.photo-target').focus();
             qaReferenceImage.src = '';
             currentFilename = '';
             selectedFile = null;
@@ -150,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentOriginalUrl = '';
             currentMaskUrl = '';
             resetToolboxUI();
-            updateProgressStepper(1); // Reset to step 1
+            syncActions();
         });
     }
 
@@ -172,98 +197,70 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.seg-tool-btn').forEach(b => b.classList.add('outline'));
     }
 
-    // --- Progress Stepper Logic ---
-    function updateProgressStepper(stepNumber) {
-        const steps = document.querySelectorAll('.progress-stepper .step');
-        const connectors = document.querySelectorAll('.progress-stepper .step-connector');
-
-        steps.forEach((step, index) => {
-            const stepNum = index + 1;
-            step.classList.remove('active', 'completed');
-
-            if (stepNum < stepNumber) {
-                step.classList.add('completed');
-            } else if (stepNum === stepNumber) {
-                step.classList.add('active');
-            }
-        });
-
-        connectors.forEach((conn, index) => {
-            conn.classList.remove('completed');
-            if (index < stepNumber - 1) {
-                conn.classList.add('completed');
-            }
-        });
-    }
-
-    // --- Results Summary Card Logic ---
+    // Only show shortcuts for results on this photo.
     function updateSummaryCard(data) {
-        const summaryCard = document.getElementById('results-summary-card');
-        if (!summaryCard) return;
-
-        // AI Description
-        const aiStatus = document.getElementById('summary-ai-status');
-        if (data.results.gemini && data.results.gemini.caption) {
-            aiStatus.textContent = '✓';
-            aiStatus.classList.add('success');
-        } else {
-            aiStatus.textContent = '—';
-            aiStatus.classList.remove('success');
-        }
-
-        // Objects
-        const objStatus = document.getElementById('summary-objects-status');
-        if (data.results.yolo && data.results.yolo.detection && data.results.yolo.detection.total_objects > 0) {
-            objStatus.textContent = data.results.yolo.detection.total_objects;
-            objStatus.classList.add('success');
-        } else {
-            objStatus.textContent = '—';
-            objStatus.classList.remove('success');
-        }
-
-        // OCR
-        const ocrStatus = document.getElementById('summary-ocr-status');
-        if (data.results.ocr && data.results.ocr.detections && data.results.ocr.detections.length > 0) {
-            ocrStatus.textContent = data.results.ocr.detections.length;
-            ocrStatus.classList.add('success');
-        } else {
-            ocrStatus.textContent = '—';
-            ocrStatus.classList.remove('success');
-        }
-
-        // Tags
-        const tagsStatus = document.getElementById('summary-tags-status');
-        let tagCount = 0;
-        if (data.tags && data.tags.length > 0) {
-            tagCount = data.tags.length;
-        }
-        if (tagCount > 0) {
-            tagsStatus.textContent = tagCount;
-            tagsStatus.classList.add('success');
-        } else {
-            tagsStatus.textContent = '—';
-            tagsStatus.classList.remove('success');
-        }
-
-        // Edit Tools
-        const editStatus = document.getElementById('summary-edit-status');
-        if (data.results.yolo && data.results.yolo.segmentation) {
-            editStatus.textContent = '✓';
-            editStatus.classList.add('success');
-        } else {
-            editStatus.textContent = '—';
-            editStatus.classList.remove('success');
+        const jumps = document.getElementById('results-summary-card');
+        jumps.replaceChildren();
+        const count = data.results.yolo?.detection?.total_objects;
+        const destinations = [
+            ['gemini-results', 'Description'],
+            ['ocr-results', 'Extracted text'],
+            ['yolo-vision-analysis', count == null ? 'Editing tools' : 'Objects (' + count + ')'],
+            ['metadata-result-card', 'File details'],
+            ['tags-results', 'Tags'],
+            ['imagga-results', 'Auto tags'],
+            ['image-stats-results', 'Image stats'],
+            ['ai-analytics-results', 'AI insights'],
+            ['qa-section', 'Ask a question']
+        ];
+        for (const [id, title] of destinations) {
+            const section = document.getElementById(id);
+            if (!section || section.classList.contains('hidden')) continue;
+            const jump = document.createElement('button');
+            jump.textContent = title;
+            jump.onclick = () => {
+                const details = section.querySelector('details');
+                if (details) details.open = true;
+                section.tabIndex = -1;
+                section.focus({preventScroll:true});
+                section.scrollIntoView({block:'start'});
+            };
+            jumps.append(jump);
         }
     }
 
     // --- Shared Analysis Logic ---
     async function performAnalysis(formData) {
+        if (form.inert) return;
+        form.inert = true;
+        const status = globalLoader.querySelector('.loader-text');
+        status.textContent = 'Analyzing photo…';
         globalLoader.classList.remove('hidden');
         errorMessage.classList.add('hidden');
         analyzeBtn.disabled = true;
-        updateProgressStepper(3); // Move to "Analyze" step
 
         try {
+            let review = [];
+            if (formData.getAll('tasks').includes('ocr')) {
+                status.textContent = 'Starting local English OCR…';
+                let scan;
+                try {
+                    ocrTools = await import('./local-ocr.js');
+                    scan = await ocrTools.readText(formData.get('file'), (percent, stage) => {
+                        status.textContent = stage + ' ' + percent + '%';
+                    });
+                } catch {
+                    throw Error('Local OCR could not start or finish. Reload the page or try a smaller crop.');
+                }
+                review = scan.review;
+                delete scan.review;
+                const payload = JSON.stringify(scan);
+                if (new Blob([payload]).size > 450000 || scan.lines.length > 1500) {
+                    throw Error('Too much text for one scan. Crop the page into smaller sections.');
+                }
+                formData.set('local_ocr', payload);
+                status.textContent = formData.getAll('tasks').length === 1 ? 'Saving text and boxes…' : 'Running remaining tasks…';
+            }
             const response = await fetch('/analyze', { method: 'POST', body: formData });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'An unknown server error occurred.');
@@ -271,23 +268,28 @@ document.addEventListener('DOMContentLoaded', () => {
             currentFilename = data.filename;
             currentOriginalUrl = data.original_image_url;
 
+            if (data.results.ocr) data.results.ocr.review = review;
+            resultsSection.classList.toggle('text-only', !!data.results.ocr && formData.getAll('tasks').length === 1);
+            moreTools.setAttribute('aria-expanded','false');
+            resultsSection.querySelector('h2').textContent = resultsSection.classList.contains('text-only') ? 'Text scan' : 'Your results';
             displayResults(data);
             uploadArticle.classList.add('hidden');
             resultsSection.classList.remove('hidden');
             resultsSection.classList.add('fade-in'); // Add animation
-            updateProgressStepper(4); // Move to "Results" step
             updateSummaryCard(data); // Populate summary
 
-            // Scroll to top
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            resultsSection.querySelector('h2').focus({preventScroll:true});
+            resultsSection.scrollIntoView({block:'start'});
 
         } catch (error) {
             errorMessage.textContent = `Error: ${error.message}`;
             errorMessage.classList.remove('hidden');
-            resultsSection.classList.add('hidden');
+            if (resultsSection.classList.contains('hidden')) uploadArticle.classList.remove('hidden');
+            errorMessage.scrollIntoView({block:'center'});
         } finally {
+            form.inert = false;
             globalLoader.classList.add('hidden');
-            analyzeBtn.disabled = false;
+            syncActions();
         }
     }
 
@@ -343,7 +345,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function initCropper() {
+    let cropForText = false;
+    document.getElementById('ocr-crop').onclick = () => {
+        isPreCrop = false;
+        cropModalImg.src = currentOriginalUrl;
+        cropModal.classList.remove('hidden');
+        initCropper(true);
+    };
+    function initCropper(textOnly = false) {
+        cropForText = textOnly;
+        cropModal.querySelector('h4').textContent = textOnly ? 'Crop & rescan' : 'Crop or label';
+        cropModal.querySelector('p').textContent = textOnly ? 'Select the text you want to read. This saves a new scan in History.' :
+            isPreCrop ? 'Choose the part of the photo to keep.' : 'Select an area to analyze or label.';
+        cropLabelBtn.hidden = textOnly || isPreCrop;
+        cropApplyBtn.textContent = textOnly ? 'Read selection' : isPreCrop ? 'Apply crop' : 'Analyze selection';
         if (cropperInstance) cropperInstance.destroy();
         cropperInstance = new Cropper(cropModalImg, {
             viewMode: 1,
@@ -368,14 +383,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             cropperInstance.getCroppedCanvas().toBlob((blob) => {
                 if (isPreCrop) {
-                    selectedFile = blob;
-                    imagePreview.src = URL.createObjectURL(blob);
-                    if (fileInputLabel) fileInputLabel.textContent += " (Cropped)";
+                    if (blob) picker.select(new File([blob], 'crop.jpg', {type:'image/jpeg'}));
                 } else {
                     const formData = new FormData();
                     formData.append('file', blob, 'manual_focus.jpg');
-                    const taskCheckboxes = document.querySelectorAll('input[name="tasks"]:checked');
-                    taskCheckboxes.forEach(cb => formData.append('tasks', cb.value));
+                    if (cropForText) formData.append('tasks', 'ocr');
+                    else tasks.filter(task => task.checked).forEach(task => formData.append('tasks', task.value));
                     performAnalysis(formData);
                 }
                 cropperInstance.destroy(); cropperInstance = null;
@@ -538,12 +551,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 2. Show containers
         resultsContainer.classList.remove('hidden');
-        resultsContainer.classList.remove('hidden');
         document.getElementById('original-image').src = data.original_image_url;
         if (segDefaultImage) segDefaultImage.src = data.original_image_url; // Set default preview
         qaReferenceImage.src = data.original_image_url;
         displayMetadata(data.metadata);
 
+        document.getElementById('qa-suggestions').replaceChildren(...suggestionBtns);
         // 3. Populate Gemini
         if (data.results.gemini) {
             const suggestionContainer = document.getElementById('qa-suggestions');
@@ -1183,61 +1196,8 @@ document.addEventListener('DOMContentLoaded', () => {
             statsPanel.classList.remove('hidden');
         }
 
-        // 7. OCR
         if (data.results.ocr) {
-            const ocr = data.results.ocr;
-            document.getElementById('ocr-annotated-image').src = ocr.annotated_image_url;
-            document.getElementById('ocr-text-content').textContent = ocr.extracted_text;
-
-            // Display OCR stats (time taken, detection count, provider)
-            const ocrStatsContainer = document.getElementById('ocr-stats');
-            if (ocrStatsContainer) {
-                let statsHtml = '';
-                if (ocr.detection_count !== undefined) {
-                    statsHtml += `<span class="ocr-stat"><i class="fa-solid fa-font"></i> ${ocr.detection_count} text${ocr.detection_count !== 1 ? 's' : ''} detected</span>`;
-                }
-                if (ocr.time_taken !== undefined) {
-                    statsHtml += `<span class="ocr-stat"><i class="fa-solid fa-clock"></i> ${ocr.time_taken}s</span>`;
-                }
-                if (ocr.provider) {
-                    statsHtml += `<span class="ocr-stat"><i class="fa-solid fa-robot"></i> ${ocr.provider.charAt(0).toUpperCase() + ocr.provider.slice(1)}</span>`;
-                }
-                ocrStatsContainer.innerHTML = statsHtml;
-                ocrStatsContainer.classList.remove('hidden');
-            }
-
-            const listContainer = document.getElementById('ocr-detections-list');
-            listContainer.innerHTML = '';
-            if (ocr.detections && Array.isArray(ocr.detections)) {
-                ocr.detections.forEach(text => {
-                    const itemDiv = document.createElement('div');
-                    itemDiv.className = 'ocr-item';
-                    const textSpan = document.createElement('span');
-                    textSpan.className = 'ocr-item-text';
-                    textSpan.textContent = text;
-                    textSpan.title = text;
-                    const copyBtn = document.createElement('button');
-                    copyBtn.className = 'ocr-copy-btn-small';
-                    copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i>';
-                    copyBtn.type = 'button';
-                    copyBtn.addEventListener('click', () => {
-                        navigator.clipboard.writeText(text).then(() => {
-                            const originalIcon = copyBtn.innerHTML;
-                            copyBtn.innerHTML = '<i class="fa-solid fa-check"></i>';
-                            copyBtn.style.color = 'var(--success-color)';
-                            copyBtn.style.borderColor = 'var(--success-color)';
-                            setTimeout(() => {
-                                copyBtn.innerHTML = originalIcon;
-                                copyBtn.style.color = '';
-                                copyBtn.style.borderColor = '';
-                            }, 1500);
-                        });
-                    });
-                    itemDiv.appendChild(textSpan);
-                    itemDiv.appendChild(copyBtn);
-                    listContainer.appendChild(itemDiv);
-                });
-            }
+            ocrTools.renderTextResults(data.results.ocr, data.original_image_url);
             ocrContainer.classList.remove('hidden');
         }
 
@@ -1426,8 +1386,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // --- ClipboardJS ---
-    const clipboard = new ClipboardJS('.copy-btn, .copy-btn-mini, .copy-btn-small, .card-copy-btn');
+    const clipboard = new ClipboardJS('.copy-btn, .copy-btn-mini, .copy-btn-small, .card-copy-btn, .ocr-copy');
     clipboard.on('success', function (e) {
+        if (e.trigger.classList.contains('ocr-copy')) {
+            const icon = e.trigger.querySelector('i');
+            if (!e.trigger.classList.contains('copied')) {
+                const original = icon.className;
+                icon.className = 'fa-solid fa-check';
+                e.trigger.classList.add('copied');
+                setTimeout(() => {
+                    icon.className = original;
+                    e.trigger.classList.remove('copied');
+                }, 1500);
+            }
+            e.clearSelection();
+            return;
+        }
         const originalIcon = e.trigger.innerHTML;
         e.trigger.innerHTML = '<i class="fa-solid fa-check"></i>';
         e.trigger.classList.add('copied');

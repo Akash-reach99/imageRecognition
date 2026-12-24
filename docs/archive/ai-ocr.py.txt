@@ -1,0 +1,201 @@
+# Archived Flask route fragment from app/routes/analysis.py
+# Preserved for reference only. The app does not load this code.
+# Original dependencies: analyze_with_provider, app, cv2, jsonify, json, os, re.
+
+        if "ocr" in tasks:
+            # Gemini uses [y_min, x_min, y_max, x_max] format natively
+            gemini_ocr_prompt = (
+                "Perform OCR on this image. "
+                "Return a JSON object with a single key 'detections'. "
+                "Each detection should have: "
+                "1. 'text': The detected text string. "
+                "2. 'box_2d': Bounding box as [y_min, x_min, y_max, x_max] with values 0-1000. "
+                'If no text is detected, return {"detections": []}. '
+                "Return ONLY valid JSON, no other text."
+            )
+            # Groq/Other uses [x_min, y_min, x_max, y_max] format
+            ocr_prompt = (
+                "Perform OCR on this image. "
+                "Return a JSON object with a single key 'detections'. "
+                "Each detection should have: "
+                "1. 'text': The detected text string. "
+                "2. 'box_2d': Bounding box as [x_min, y_min, x_max, y_max] with INTEGER values between 0 and 1000. "
+                "   x_min is left edge, y_min is top edge, x_max is right edge, y_max is bottom edge. "
+                "   IMPORTANT: Do NOT use mathematical expressions (like '0.5 * 1000'). Use ONLY plain integers (e.g., 500). "
+                'If no text is detected, return {"detections": []}. '
+                "Return ONLY valid JSON, no other text or explanation."
+            )
+            # Start timing
+            import time
+
+            ocr_start_time = time.time()
+
+            ai_response, current_provider = analyze_with_provider(
+                original_path, ocr_prompt, gemini_prompt=gemini_ocr_prompt
+            )
+            if not current_provider:
+                return jsonify(error=ai_response), 503
+
+            ocr_text_list = []
+            ocr_filename = f"{os.path.splitext(unique_filename)[0]}_ocr.jpg"
+            ocr_save_path = os.path.join(app.config["PROCESSED_FOLDER"], ocr_filename)
+            ocr_annotated_url = None
+            detection_count = 0
+
+            try:
+                # Smart JSON extraction - handles both raw JSON and markdown-wrapped JSON
+                # NOTE: 're' and 'json' are imported at top of file - do not reimport here
+
+                # Clean the response of any hidden/control characters
+                cleaned_response = ai_response.strip()
+                # Remove any BOM or zero-width characters
+                cleaned_response = cleaned_response.encode("utf-8", errors="ignore").decode("utf-8")
+                # Remove control characters except newlines and tabs
+                cleaned_response = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", cleaned_response)
+
+                # First try to find JSON in markdown code block
+                json_match = re.search(r"```json\s*([\s\S]*?)\s*```", cleaned_response)
+                if json_match:
+                    json_str = json_match.group(1).strip()
+                else:
+                    # Try to find raw JSON object - use greedy matching for nested arrays
+                    json_match = re.search(
+                        r'\{\s*"detections"\s*:\s*\[[\s\S]*\]\s*\}', cleaned_response
+                    )
+                    if json_match:
+                        json_str = json_match.group(0)
+                    else:
+                        # Fallback: try the whole response stripped
+                        json_str = (
+                            cleaned_response.lstrip("```json").lstrip("```").rstrip("```").strip()
+                        )
+
+                # Additional cleanup for the JSON string
+                json_str = json_str.strip()
+
+                ocr_data = json.loads(json_str)
+                detections = ocr_data.get("detections", [])
+
+                # Load image with cv2 to draw on it
+                img = cv2.imread(original_path)
+                h, w, _ = img.shape
+
+                print(f"[DEBUG] OCR Provider: {current_provider}, Image size: {w}x{h}")
+
+                if detections:
+                    for detection in detections:
+                        text = detection.get("text")
+                        # Support multiple field names: 'box_2d', 'bbox', 'bounding_box'
+                        bbox = (
+                            detection.get("box_2d")
+                            or detection.get("bbox")
+                            or detection.get("bounding_box")
+                        )
+                        if not text or not bbox:
+                            continue
+
+                        # Handle nested list format: [[y,x,y,x]] -> [y,x,y,x]
+                        if isinstance(bbox, list) and len(bbox) > 0 and isinstance(bbox[0], list):
+                            bbox = bbox[0]
+
+                        if len(bbox) < 4:
+                            continue
+
+                        ocr_text_list.append(text)
+
+                        # Provider-specific coordinate handling
+                        max_val = max(bbox)
+
+                        if current_provider == "gemini":
+                            # Gemini: [y_min, x_min, y_max, x_max] with values 0-1000
+                            if max_val <= 1.0:
+                                # Normalized 0-1
+                                y1 = int(bbox[0] * h)
+                                x1 = int(bbox[1] * w)
+                                y2 = int(bbox[2] * h)
+                                x2 = int(bbox[3] * w)
+                            else:
+                                # 0-1000 scale
+                                y1 = int(bbox[0] / 1000 * h)
+                                x1 = int(bbox[1] / 1000 * w)
+                                y2 = int(bbox[2] / 1000 * h)
+                                x2 = int(bbox[3] / 1000 * w)
+                        else:
+                            # Groq/Other: Usually [x_min, y_min, x_max, y_max] format
+                            # Check if it's pixel coordinates or 0-1000 scale
+                            if max_val <= 1.0:
+                                # Normalized 0-1 with [x,y,x,y]
+                                x1 = int(bbox[0] * w)
+                                y1 = int(bbox[1] * h)
+                                x2 = int(bbox[2] * w)
+                                y2 = int(bbox[3] * h)
+                            elif max_val <= 1000:
+                                # 0-1000 scale - Groq uses [x,y,x,y] format (not [y,x,y,x] like Gemini)
+                                x1 = int(bbox[0] / 1000 * w)
+                                y1 = int(bbox[1] / 1000 * h)
+                                x2 = int(bbox[2] / 1000 * w)
+                                y2 = int(bbox[3] / 1000 * h)
+                            else:
+                                # Pixel coordinates - treat as [x,y,x,y]
+                                x1, y1, x2, y2 = (
+                                    int(bbox[0]),
+                                    int(bbox[1]),
+                                    int(bbox[2]),
+                                    int(bbox[3]),
+                                )
+
+                        # Ensure coordinates are within image bounds
+                        x1 = max(0, min(x1, w - 1))
+                        y1 = max(0, min(y1, h - 1))
+                        x2 = max(0, min(x2, w - 1))
+                        y2 = max(0, min(y2, h - 1))
+
+                        # Draw bounding box
+                        cv2.rectangle(img, (x1, y1), (x2, y2), (36, 255, 12), 2)
+                        # Draw filled rectangle for text background
+                        cv2.rectangle(
+                            img, (x1, y1 - 20), (x1 + len(text) * 10, y1), (36, 255, 12), -1
+                        )
+                        # Put text
+                        cv2.putText(
+                            img, text, (x1, y1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 2
+                        )
+
+                    cv2.imwrite(ocr_save_path, img)
+                    ocr_annotated_url = f"/processed/{ocr_filename}"
+                else:
+                    ocr_text_list.append("No text detected.")
+                    cv2.imwrite(ocr_save_path, img)
+                    ocr_annotated_url = f"/processed/{ocr_filename}"
+
+            except Exception as e:
+                print(f"[ERROR] Failed to parse OCR JSON: {e}")
+                print(f"AI Response was: {ai_response}")
+                ocr_text_list.append("Error processing OCR data.")
+                img = cv2.imread(original_path)
+                cv2.imwrite(ocr_save_path, img)
+                ocr_annotated_url = f"/processed/{ocr_filename}"
+
+            # Calculate time taken
+            ocr_end_time = time.time()
+            ocr_time_taken = round(ocr_end_time - ocr_start_time, 2)
+            detection_count = (
+                len(ocr_text_list)
+                if ocr_text_list
+                and ocr_text_list[0] != "No text detected."
+                and ocr_text_list[0] != "Error processing OCR data."
+                else 0
+            )
+
+            final_ocr_text = "\n".join(ocr_text_list)
+            ocr_result_data = {
+                "annotated_image_url": ocr_annotated_url,
+                "extracted_text": final_ocr_text,
+                "detections": ocr_text_list,
+                "detection_count": detection_count,
+                "time_taken": ocr_time_taken,
+                "provider": current_provider,
+            }
+            response_data["results"]["ocr"] = ocr_result_data
+            # FIXED: Removed Duplicate Assignment
+            db_predictions["ocr"] = ocr_result_data

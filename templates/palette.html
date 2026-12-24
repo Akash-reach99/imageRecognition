@@ -1,109 +1,60 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Color palette &middot; AI Image Suite</title>
     {% include '_head.html' %}
 </head>
-
 <body class="page-palette">
-
     {% include '_nav.html' %}
-
+    {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper">
-        <article>
-            <hgroup>
-                <h1>Color palette</h1>
-                <p>Extract ten dominant colors from an image and copy their hex codes.</p>
-            </hgroup>
-            <form id="palette-form">
-                <label for="file" class="drop-zone">
-                    <span class="drop-zone-prompt">Drop an image here or</span>
-                    <input type="button" value="Choose image" class="secondary"
-                        onclick="document.getElementById('file').click();" />
-                    <span id="file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
-                </label>
-                <input type="file" id="file" name="file" required class="hidden" accept="image/*">
-                <div class="image-preview-container hidden">
-                    <img id="image-preview" src="#" alt="Image Preview" />
-                </div>
-
-                <button type="submit" id="palette-submit-btn">Generate Palette</button>
-            </form>
-        </article>
-
-        <div id="global-loader-container" class="hidden">
-            <div class="loader"></div>
-            <p class="loader-text">Generating Palette...</p>
+        <div class="studio-title">
+            <div><h1>Color palette</h1><p>Find colors on your device. Tap the photo to pick a shade or copy a full palette.</p></div>
+            <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
-
-        <div id="error-message" class="hidden error-message-global"></div>
-
-        <section id="results-container" class="hidden">
-            <hr>
-
-            <article id="auto-palette-article">
-                <div class="palette-header">
-                    <h2>Generated Palette</h2>
-                    <div class="palette-actions">
-                        <!-- Format Toggle -->
-                        <div class="format-toggle">
-                            <button class="format-btn active" data-format="hex">HEX</button>
-                            <button class="format-btn" data-format="rgb">RGB</button>
-                            <button class="format-btn" data-format="hsl">HSL</button>
-                        </div>
+        <article class="palette-layout">
+            <div class="input-panel">
+                {{ picker() }}
+                <p class="palette-status" role="status"></p>
+            </div>
+            <div class="color-panel">
+                <div class="palette-intro">
+                    <div class="sample-stripe" aria-hidden="true"></div>
+                    <h2>Build a palette</h2>
+                    <p>Choose a photo for an instant preview. Try the sample to explore the colors of an alpine lake.</p>
+                    <button class="outline" id="sample-palette">Use sample photo</button>
+                </div>
+                <div id="results-container" hidden>
+                    <h2 id="palette-heading">Instant palette</h2>
+                    <div class="choice-row">
+                        {% for format in ['HEX','RGB','HSL'] %}
+                        <button class="format-btn" data-format="{{ format }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ format }}</button>
+                        {% endfor %}
                     </div>
+                    <div id="palette-container" aria-label="Tap a color to copy"></div>
+                    <p class="studio-help">Tap a swatch to copy it. Export the full palette below.</p>
+                    <div class="choice-row">
+                        {% for key,title in [('css','CSS'),('tailwind','Tailwind'),('json','JSON')] %}
+                        <button id="copy-{{ key }}-btn" data-export="{{ key }}"><i class="fa-regular fa-copy"></i> {{ title }}</button>
+                        {% endfor %}
+                    </div>
+                    <p class="copy-status" role="status"></p>
+                    <textarea id="manual-copy" aria-label="Select and copy" readonly hidden></textarea>
                 </div>
-                <p class="palette-instructions">Click a color to copy its code.</p>
-                <div id="palette-container" class="minimal-palette-grid"></div>
-
-                <!-- Export Buttons -->
-                <div class="export-buttons">
-                    <button id="copy-css-btn" class="outline" title="Copy as CSS Variables">
-                        <i class="fa-brands fa-css3-alt"></i> CSS Variables
-                    </button>
-                    <button id="copy-tailwind-btn" class="outline" title="Copy as Tailwind Config">
-                        <i class="fa-solid fa-wind"></i> Tailwind
-                    </button>
-                    <button id="copy-json-btn" class="outline" title="Copy as JSON">
-                        <i class="fa-solid fa-code"></i> JSON
-                    </button>
+                <div id="refine-tools" hidden>
+                <button id="palette-submit-btn" disabled>Refine on server</button>
+                <p class="studio-help">Optional. Uploads the photo for a second palette of up to 10 colors.</p>
                 </div>
-            </article>
-
-            <article id="gemini-color-finder">
-                <hgroup>
-                    <h2><i class="fa-solid fa-wand-magic-sparkles"></i> AI Color Name Finder</h2>
-                    <p>Enter any hex code (e.g., <code>#617686</code>) to get its name from Gemini.</p>
-                </hgroup>
-                <div class="color-finder-grid">
-                    <input type="text" id="color-name-input" placeholder="Paste hex code here...">
-                    <button id="color-name-btn">Find Name</button>
+                <div class="color-lookup">
+                    <label for="color-name-input">Name a color</label>
+                    <div><input id="color-name-input" value="#5246e5" maxlength="7" spellcheck="false"><button id="color-name-btn">Get name</button></div>
+                    <p id="color-name-result" class="studio-help" role="status">Only the hex code is sent to AI for naming.</p>
                 </div>
-                <div id="color-name-result-container" class="hidden">
-                    <div id="color-name-loader" class="loader hidden" style="margin: 1rem 0;"></div>
-                    <p id="color-name-result"></p>
-                </div>
-            </article>
-            <article id="pinpoint-tool">
-                <hgroup>
-                    <h2>Smart Color Picker</h2>
-                    <p>Move your mouse over the image to inspect colors. Click to copy any HEX code.</p>
-                </hgroup>
-                <canvas id="palette-canvas" class="palette-canvas-class"></canvas>
-            </article>
-        </section>
-
-        <div id="color-inspector" class="color-inspector-class hidden">
-            <span id="inspector-swatch" class="inspector-swatch-class"></span>
-            <span id="inspector-hex" class="inspector-hex-class">#000000</span>
-            <small id="inspector-copied-msg" class="hidden">Copied!</small>
-        </div>
+            </div>
+        </article>
     </main>
-
     <script src="{{ url_for('static', filename='js/palette.js') }}"></script>
 </body>
-
 </html>

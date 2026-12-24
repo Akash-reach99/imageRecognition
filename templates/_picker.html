@@ -1,0 +1,26 @@
+{% macro picker(reference=false) %}
+{% set field='image-file-input' if reference else 'file' %}
+<div class="studio-picker" data-max="{{ config.MAX_CONTENT_LENGTH }}" data-recent="{{ url_for('recent_images') }}">
+    <input type="file" id="{{ field }}" name="{{ 'init_image' if reference else 'file' }}" hidden accept="image/jpeg,image/png,image/webp,image/gif">
+    <input type="file" class="camera-input" hidden accept="image/*" capture="environment">
+    <button class="photo-target" type="button" data-browse>
+        <span class="picker-art" aria-hidden="true"><i class="fa-solid fa-plus"></i></span>
+        <strong>Choose an image</strong>
+        <small class="desktop-hint">Drop a photo here or paste with Ctrl + V</small>
+        <small class="touch-hint">Select a photo from your device</small>
+        <span class="pick-browse">Browse files</span>
+        <small id="{{ 'image-file-input-filename' if reference else 'file-input-filename' }}">JPEG, PNG, WebP or GIF · under {{ config.MAX_CONTENT_LENGTH // 1048576 }} MB</small>
+    </button>
+    <div class="image-preview-container hidden" {% if reference %}id="image-upload-preview-container"{% endif %}>
+        <img id="{{ 'image-upload-preview' if reference else 'image-preview' }}" alt="Selected image">
+        <button type="button" data-browse><i class="fa-solid fa-rotate"></i> Change photo</button>
+    </div>
+    <div class="pick-sources">
+        <button type="button" class="camera-action"><i class="fa-solid fa-camera"></i> Camera</button>
+        <button type="button" class="pick-recent" aria-expanded="false"><i class="fa-solid fa-clock-rotate-left"></i> Recent</button>
+        <button type="button" data-sample="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}"><i class="fa-regular fa-image"></i> Try sample</button>
+    </div>
+    <div class="pick-library" hidden></div>
+    <p class="pick-message" role="status" hidden></p>
+</div>
+{% endmacro %}

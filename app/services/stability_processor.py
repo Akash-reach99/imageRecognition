@@ -1,11 +1,16 @@
-# stability_processor.py (updated with FALLBACK support for free models)
+import base64
 import os
+import re
 import time
 import uuid
+from io import BytesIO
+from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 import requests
 from dotenv import load_dotenv
+from PIL import Image, ImageOps
 
 load_dotenv()
 
@@ -60,188 +65,130 @@ UPSCALING_API_URL = f"{ROUTER_BASE}/{UPSCALING_MODELS[0]}"
 POLLINATIONS_API_URL = "https://gen.pollinations.ai/image"
 POLLINATIONS_API_KEY = os.getenv("POLLINATIONS_API_KEY")
 
-# Pollinations models
-POLLINATIONS_MODELS = [
-    "flux",
-    "z-image-turbo",
-    "kp25",
-    "",
-]  # Updated model list based on new docs compatibility
+POLLINATIONS_MODELS = {
+    "pollinations_flux": "flux",
+    "pollinations_turbo": "z-image-turbo",
+    "pollinations": "z-image-turbo",  # Older clients
+}
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+IMAGE_PROVIDERS = {"auto", "cloudflare_flux", "huggingface", *POLLINATIONS_MODELS}
 
 
-def _optimize_prompt_for_pollinations(original_prompt: str, style: str = None) -> str:
-    """
-    Uses Gemini/Groq to optimize a prompt specifically for Pollinations AI.
-    Adds quality keywords and format for better output.
-    """
+class GenerationError(Exception):
+    """Safe, user-facing message. Never echo a provider URL, prompt or key."""
+
+    def __init__(self, message, status=502):
+        super().__init__(message)
+        self.status = status
+
+
+class CloudflareUnavailable(GenerationError):
+    """Only availability failures can send an Auto prompt to the backup."""
+
+
+def _save_image(content, folder, crop_size=None):
     try:
-        from .ai_provider import get_ai_text_prompt
-
-        optimization_request = f"""You are an expert at writing prompts for AI image generation.
-Convert this user prompt into an optimized prompt for Pollinations AI (uses FLUX/Stable Diffusion models).
-
-User's prompt: "{original_prompt}"
-{f"Style requested: {style}" if style else ""}
-
-Rules:
-1. Keep the main subject and intent
-2. Add quality keywords: "highly detailed, 8k, sharp focus, professional"
-3. Add lighting/atmosphere: "cinematic lighting, dramatic"
-4. Make it descriptive but under 200 words
-5. Output ONLY the optimized prompt, nothing else
-
-Optimized prompt:"""
-
-        optimized = get_ai_text_prompt(optimization_request)
-
-        if optimized and not optimized.startswith("Error"):
-            minimized = optimized.strip().strip('"').strip("'")
-            print(f"[POLLINATIONS] Optimized prompt: {minimized[:100]}...")
-            return minimized
-        else:
-            return _fallback_optimize_prompt(original_prompt, style)
-
-    except Exception as e:
-        print(f"[POLLINATIONS] Prompt optimization failed: {e}, using fallback")
-        return _fallback_optimize_prompt(original_prompt, style)
+        with Image.open(BytesIO(content)) as image:
+            extension = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}.get(image.format)
+            if not extension or image.width * image.height > 25_000_000:
+                raise ValueError
+            image.load()
+            if crop_size and image.size != crop_size:
+                output = BytesIO()
+                ImageOps.fit(image.convert("RGB"), crop_size).save(output, "JPEG", quality=95)
+                content, extension = output.getvalue(), "jpg"
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise GenerationError("The provider returned an unreadable image. Try again.") from exc
+    path = Path(folder) / f"{uuid.uuid4()}.{extension}"
+    path.write_bytes(content)
+    return path.name
 
 
-def _fallback_optimize_prompt(prompt: str, style: str = None) -> str:
-    quality_suffix = (
-        ", highly detailed, 8k resolution, sharp focus, professional quality, cinematic lighting"
+def _generate_with_cloudflare(prompt, folder, width, height):
+    if not CLOUDFLARE_API_TOKEN or not re.fullmatch(r"[a-fA-F0-9]{32}", CLOUDFLARE_ACCOUNT_ID):
+        raise CloudflareUnavailable("Cloudflare is not configured on this server.", 503)
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
+        "/ai/run/@cf/black-forest-labs/flux-1-schnell"
     )
-    if style and style != "none":
-        # Prepend style for better adherence in Flux
-        return f"{style} style, {prompt}{quality_suffix}"
-    else:
-        return f"{prompt}{quality_suffix}"
-
-
-def _generate_with_pollinations(
-    prompt: str,
-    save_path_dir: str,
-    width: int = 1024,
-    height: int = 1024,
-    style: str = None,
-    optimize_prompt: bool = False,
-    model: str = None,
-) -> str:
-    """
-    Generate image using the new gen.pollinations.ai API.
-    Requires POLLINATIONS_API_KEY in .env for best results.
-    """
-    import urllib.parse
-
-    if optimize_prompt:
-        final_prompt = _optimize_prompt_for_pollinations(prompt, style)
-    else:
-        final_prompt = _fallback_optimize_prompt(prompt, style)
-
-    encoded_prompt = urllib.parse.quote(final_prompt)
-
-    headers = {"User-Agent": "ImageRecognizer/1.0"}
-
-    if POLLINATIONS_API_KEY:
-        headers["Authorization"] = f"Bearer {POLLINATIONS_API_KEY}"
-        print("[POLLINATIONS] Using authenticated request")
-    else:
-        print("[POLLINATIONS] WARNING: No API Key found. Request might be rate-limited or fail.")
-
-    last_error = None
-
-    # Copy models list to avoid modifying global list permanently
-    current_models = POLLINATIONS_MODELS.copy()
-
-    # 1. Explicit Model Request (from Frontend Dropdown)
-    if model:
-        print(f"[POLLINATIONS] Explicit model requested: {model}")
-        # Insert at front to try first
-        if model in current_models:
-            current_models.insert(0, current_models.pop(current_models.index(model)))
-        else:
-            # If not in list, just add it to front
-            current_models.insert(0, model)
-
-    # 2. Style-Based Auto-Selection (only if no specific model forced OR if we want smart fallbacks)
-    # SPECIAL FIX: Artistic / Stylized styles work best on 'turbo' (SDXL) rather than Flux
-    # Flux is great for Photorealism/Cinematic, but SDXL/Turbo is better for specific art styles.
-    elif style and any(
-        x in style.lower()
-        for x in [
-            "pixel",
-            "8-bit",
-            "retro",
-            "game",
-            "anime",
-            "manga",
-            "illustration",
-            "painting",
-            "digital",
-            "oil",
-            "cyberpunk",
-            "poly",
-        ]
-    ):
-        print(
-            f"[POLLINATIONS] Detected '{style}' style - Prioritizing 'z-image-turbo' (SDXL) model for better results."
+    try:
+        response = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
+            json={"prompt": prompt, "steps": 4},
+            timeout=(10, 90),
+            allow_redirects=False,
         )
-        if "z-image-turbo" in current_models:
-            current_models.insert(0, current_models.pop(current_models.index("z-image-turbo")))
+    except requests.Timeout as exc:
+        raise CloudflareUnavailable("Cloudflare timed out. Please try later.", 504) from exc
+    except requests.RequestException as exc:
+        raise CloudflareUnavailable("Could not reach Cloudflare. Please try later.") from exc
 
-    # Try models in order
-    for model in current_models:
-        # Construct URL: https://gen.pollinations.ai/image/{prompt}
-        # Query params: width, height, seed, model, nologo, etc.
-        url = f"{POLLINATIONS_API_URL}/{encoded_prompt}"
-
-        params = {
-            "width": width,
-            "height": height,
-            "nologo": "true",
-            "seed": int(time.time()),  # Random seed
-            "model": model or "flux",
-        }
-
-        print(f"[POLLINATIONS] Requesting: {url} (model={params['model']})...")
-
-        try:
-            response = requests.get(url, params=params, headers=headers, timeout=120)
-
-            if response.status_code == 200 and response.headers.get("Content-Type", "").startswith(
-                "image/"
-            ):
-                filename = f"{uuid.uuid4()}.jpg"
-                save_path = os.path.join(save_path_dir, filename)
-                with open(save_path, "wb") as f:
-                    f.write(response.content)
-                print(f"[POLLINATIONS] SUCCESS with model: {model}")
-                return filename
-
-            elif response.status_code == 401:
-                print("[POLLINATIONS] Authentication failed (401). Check your API Key.")
-                last_error = "Authentication failed (401)"
-                # If auth fails, maybe try without auth? Unlikely to work if it's required, but we break to next model/logic
-                break
-
-            else:
-                error_msg = f"Status {response.status_code}"
-                try:
-                    error_msg += f": {response.text[:200]}"
-                except:
-                    pass
-                print(f"[POLLINATIONS] Failed: {error_msg}")
-                last_error = error_msg
-                continue
-
-        except Exception as e:
-            print(f"[POLLINATIONS] Exception: {e}")
-            last_error = str(e)
-            continue
-
-    raise Exception(f"Pollinations generation failed: {last_error}")
+    status = response.status_code
+    if status == 429:
+        raise CloudflareUnavailable("Cloudflare's usage limit was reached. Try later.", 429)
+    if status in (401, 402, 408) or 500 <= status < 600:
+        raise CloudflareUnavailable("Cloudflare is unavailable. Check access or try later.", 503)
+    if status != 200:
+        raise GenerationError("Cloudflare rejected the request. Check the prompt and access.", 422)
+    try:
+        data = response.json()
+        if data["success"] is not True:
+            raise GenerationError("Cloudflare declined the generation request.")
+        content = base64.b64decode(data["result"]["image"], validate=True)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GenerationError("Cloudflare returned an invalid image response.") from exc
+    # FLUX.1 Schnell on Workers AI returns a square. Fit without stretching.
+    crop_size = (width, height) if width != height else None
+    return _save_image(content, folder, crop_size)
 
 
-# small helper to do post with timeout and optional stream
+def _generate_with_pollinations(prompt, save_path_dir, width=1024, height=1024, model="flux"):
+    if not POLLINATIONS_API_KEY:
+        raise GenerationError("Pollinations is not configured. Check the server API key.", 503)
+    params = {
+        "model": model,
+        "width": width,
+        "height": height,
+        "seed": time.time_ns() % 2147483647,
+        "nologo": "true",
+    }
+    try:
+        response = requests.get(
+            f"{POLLINATIONS_API_URL}/{quote(prompt, safe='')}",
+            params=params,
+            headers={"Authorization": f"Bearer {POLLINATIONS_API_KEY}"},
+            timeout=(10, 120),
+            allow_redirects=False,
+        )
+    except requests.Timeout as exc:
+        raise GenerationError(
+            "Generation timed out. Check history before trying again.", 504
+        ) from exc
+    except requests.RequestException as exc:
+        raise GenerationError("Could not reach Pollinations. Please try later.") from exc
+
+    if response.status_code in (401, 403):
+        raise GenerationError("Check the Pollinations key and its image permissions.", 503)
+    if response.status_code == 402:
+        raise GenerationError(
+            "Not enough eligible Pollinations credit for this request. Check your Quest balance or key budget.",
+            402,
+        )
+    if response.status_code == 429:
+        raise GenerationError("Pollinations is rate limited. Wait a moment before retrying.", 429)
+    if response.status_code in (400, 413, 414, 422):
+        raise GenerationError(
+            "Pollinations rejected this request. Try a shorter prompt or a different format.", 422
+        )
+    if response.status_code != 200 or not response.headers.get("Content-Type", "").startswith(
+        "image/"
+    ):
+        raise GenerationError("No image returned. Try another model or try again later.")
+    return _save_image(response.content, save_path_dir)
+
+
 def _post(url: str, headers: dict, **kwargs) -> requests.Response:
     return requests.post(url, headers=headers, timeout=120, **kwargs)
 
@@ -272,121 +219,46 @@ def generate_image_from_prompt(
     params: Optional[dict] = None,
     style: str = None,
     model_provider: str = "auto",
-) -> str:
-    """
-    Generates an image from a text prompt using text-to-image models.
-
-    model_provider options:
-    - "auto": Try HuggingFace first, fallback to Pollinations
-    - "huggingface": Only use HuggingFace models
-    - "pollinations": Only use Pollinations (free, fast)
-    """
-    payload = {"inputs": prompt}
-    if params:
-        payload["parameters"] = params
-
-    last_error = None
-    hf_quota_exceeded = False
-
-    # If user explicitly chose Pollinations, skip HuggingFace
-    if model_provider and model_provider.startswith("pollinations"):
-        print(f"[IMAGE GEN] Using Pollinations AI ({model_provider})...")
-
-        # Explicit model selection from frontend
-        kwargs = {}
-        if model_provider == "pollinations_turbo":
-            kwargs["model"] = "z-image-turbo"
-        elif model_provider == "pollinations_flux":
-            kwargs["model"] = "flux"
-        # Legacy/General fallback
-        elif model_provider == "pollinations":
-            # Default to turbo for better style adherence as per user request
-            kwargs["model"] = "z-image-turbo"
-
+) -> tuple[str, str]:
+    """Return the saved filename and the provider that produced it."""
+    params = params or {}
+    width, height = params.get("width", 1024), params.get("height", 1024)
+    if model_provider in ("auto", "cloudflare_flux"):
         try:
-            return _generate_with_pollinations(
-                prompt,
-                save_path_dir,
-                style=style,
-                optimize_prompt=False,  # We do our own optimization
-                model=kwargs.get("model", "z-image-turbo"),  # Pass explicit model
-            )
-        except Exception as e:
-            raise Exception(f"Pollinations failed: {e}")
-
-    # Try HuggingFace models (if auto or huggingface)
-    if model_provider in ["auto", "huggingface"]:
+            return _generate_with_cloudflare(
+                prompt, save_path_dir, width, height
+            ), "cloudflare_flux"
+        except CloudflareUnavailable:
+            if model_provider != "auto" or not POLLINATIONS_API_KEY:
+                raise
+            model_provider = "pollinations_flux"
+    if model_provider in POLLINATIONS_MODELS:
+        filename = _generate_with_pollinations(
+            prompt,
+            save_path_dir,
+            model=POLLINATIONS_MODELS[model_provider],
+            width=width,
+            height=height,
+        )
+        return filename, model_provider
+    if model_provider != "huggingface":
+        raise GenerationError("Choose a supported image model.", 400)
+    if HF_API_KEY:
+        payload = {"inputs": prompt, "parameters": params}
         for model_id in TEXT_TO_IMAGE_MODELS:
-            api_url = f"{ROUTER_BASE}/{model_id}"
             try:
-                print(f"[IMAGE GEN] Trying model: {model_id}")
-                response = _post(api_url, headers=HEADERS, json=payload)
-
-                # Success - got an image back
-                if response.status_code == 200 and response.headers.get(
-                    "Content-Type", ""
-                ).startswith("image/"):
-                    filename = f"{uuid.uuid4()}.jpg"
-                    save_path = os.path.join(save_path_dir, filename)
-                    with open(save_path, "wb") as f:
-                        f.write(response.content)
-                    print(f"[IMAGE GEN] SUCCESS with model: {model_id}")
-                    return filename
-
-                # HuggingFace quota exceeded (402) - skip to Pollinations immediately
-                elif response.status_code == 402:
-                    print(
-                        "[IMAGE GEN] HuggingFace quota exceeded! Switching to FREE Pollinations AI..."
-                    )
-                    hf_quota_exceeded = True
-                    break
-
-                # Model is loading - skip to next (don't wait)
-                elif response.status_code == 503:
-                    error_msg = _handle_api_error(response)
-                    print(f"[IMAGE GEN] Model loading/busy ({model_id})")
-                    last_error = error_msg
-                    continue
-
-                # Rate limit or other error - try next model
-                elif response.status_code in [429, 500, 502, 504]:
-                    error_msg = _handle_api_error(response)
-                    print(f"[IMAGE GEN] Rate limit/error ({model_id})")
-                    last_error = error_msg
-                    continue
-
-                # Other error - still try next
-                else:
-                    error_msg = _handle_api_error(response)
-                    print(f"[IMAGE GEN] Failed ({model_id}): {error_msg}")
-                    last_error = error_msg
-                    continue
-
-            except requests.exceptions.Timeout:
-                print(f"[IMAGE GEN] Timeout ({model_id})")
-                last_error = f"Timeout with {model_id}"
+                response = _post(f"{ROUTER_BASE}/{model_id}", headers=HEADERS, json=payload)
+            except requests.RequestException:
                 continue
-            except Exception as e:
-                print(f"[IMAGE GEN] Exception ({model_id}): {e}")
-                last_error = str(e)
-                continue
-
-    # If user chose huggingface only and it failed, don't fallback UNLESS quota exceeded
-    if model_provider == "huggingface" and not hf_quota_exceeded:
-        raise Exception(f"HuggingFace generation failed: {last_error}")
-
-    # FINAL FALLBACK: Pollinations AI (FREE, with simple keyword optimization!)
-    print("[IMAGE GEN] Trying Pollinations AI fallback...")
-    try:
-        # Pass style to Pollinations - uses simple keywords, not Gemini
-        return _generate_with_pollinations(
-            prompt, save_path_dir, style=style, optimize_prompt=False
-        )
-    except Exception as pollinations_error:
-        # All options failed
-        raise Exception(
-            f"All image generation failed. HuggingFace: {last_error}. Pollinations: {pollinations_error}"
-        )
+            if response.status_code == 200 and response.headers.get("Content-Type", "").startswith(
+                "image/"
+            ):
+                return _save_image(response.content, save_path_dir), model_provider
+            if response.status_code in (401, 402, 403):
+                break
+    raise GenerationError(
+        "Hugging Face could not generate an image. Check the token and available credits.", 503
+    )
 
 
 def generate_image_from_image(
@@ -501,9 +373,7 @@ def generate_image_from_image(
             return _generate_with_pollinations(
                 combined_prompt,
                 save_path_dir,
-                style=style,
-                optimize_prompt=False,
-                model=pollinations_model,
+                model=pollinations_model or "flux",
             )
         else:
             raise Exception(f"Could not describe source image: {image_description}")
@@ -579,10 +449,10 @@ if __name__ == "__main__":
 
     # small smoke test - you'll want to run these selectively
     try:
-        img_filename = generate_image_from_prompt(
+        img_filename, provider = generate_image_from_prompt(
             "A fantasy castle on a cliff at sunset, ultra-detailed", out_dir
         )
-        print("Text->Image saved to:", img_filename)
+        print("Text->Image saved to:", img_filename, provider)
     except Exception as e:
         print("Text->Image error:", e)
 

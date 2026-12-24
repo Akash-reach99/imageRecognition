@@ -3,66 +3,87 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Background removal &middot; AI Image Suite</title>
+    <title>Photo editor &middot; AI Image Suite</title>
     {% include '_head.html' %}
+    <link rel="stylesheet" href="{{ url_for('static',filename='css/image-tools.css') }}">
 </head>
 <body class="page-edit">
     {% include '_nav.html' %}
-
-    <main id="content" class="container page-wrapper">
-
-        <article id="upload-article-edit">
-            <hgroup>
-                <h1>Background removal</h1>
-                <p>Upload an image to automatically remove the background and download a transparent PNG.</p>
-            </hgroup>
-
-            <label for="file" class="drop-zone">
-                <span class="drop-zone-prompt">Drag & Drop an image to edit</span>
-                <input type="button" value="Choose image" class="secondary" onclick="document.getElementById('file').click();" />
-                <span id="file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
-            </label>
-            <input type="file" id="file" name="file" required class="hidden" accept="image/*">
-        </article>
-
-        <section id="edit-results-section" class="hidden">
-            <div class="results-header">
-                <h2>Edit Results</h2>
-                <button id="start-over-edit-btn" class="secondary outline start-over-btn">Upload New Image</button>
-            </div>
-
-            <div class="grid two-col-grid">
-                <article>
-                    <h4>Original Image</h4>
-                    <img id="image-before" src="" alt="Original Image" class="zoomable">
-                </article>
-                <article>
-                    <h4>Background Removed (PNG)</h4>
-                    <div id="image-after-placeholder" class="edit-placeholder">
-                        <p>Your edited image will appear here...</p>
+    {% from '_picker.html' import picker %}
+    <main id="content" class="container page-wrapper image-tools">
+        <div class="studio-title">
+            <div><h1>Photo editor</h1><p>Crop, resize or change the background of your photo.</p></div>
+            <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
+        </div>
+        <div class="studio-columns cutout-columns" id="editor-start">
+            <article id="upload-article-edit" class="controls-card">
+                <h2>Your photo</h2>
+                <p class="fine">Crop and resize on your device. Only background removal uploads your photo.</p>
+                {{ picker() }}
+                <div id="open-error" role="alert" class="studio-error" hidden></div>
+            </article>
+            <article id="edit-results-section" tabindex="-1">
+                <div class="stage-title"><h2>Background removal</h2><small>Sample photo</small></div>
+                <div class="comparison">
+                    <img id="image-before" src="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}" alt="Original photo">
+                    <img id="image-after" src="{{ url_for('static',filename='showcase/alpine-cutout.png') }}" alt="Background removed">
+                    <span aria-hidden="true"><i class="fa-solid fa-arrows-left-right"></i></span>
+                    <input type="range" id="split" min="0" max="100" value="50" aria-label="Amount of original photo visible">
+                </div>
+                <p class="fine sample-tip"><i class="fa-solid fa-arrows-left-right"></i> Drag to compare the original and the cutout.</p>
+            </article>
+        </div>
+        <div class="studio-columns editor-workbench" id="editor-workbench" hidden>
+            <article class="edit-preview">
+                <div class="stage-title">
+                    <h2 tabindex="-1" id="preview-heading">Preview</h2>
+                    <button id="start-over-edit-btn" class="text-action"><i class="fa-solid fa-arrow-rotate-left"></i> Change photo</button>
+                </div>
+                <div class="editor-surface">
+                    <canvas id="photo-canvas" tabindex="0" aria-label="Photo preview" aria-describedby="move-hint"></canvas>
+                </div>
+                <div class="stage-title preview-caption">
+                    <small id="move-hint">Pick a crop or zoom in to reframe.</small>
+                    <small id="output-info"></small>
+                </div>
+            </article>
+            <article class="edit-settings">
+                <div class="stage-title">
+                    <h2>Crop &amp; resize</h2>
+                    <button class="text-action" id="reset-photo">Reset edits</button>
+                </div>
+                <div class="ratio-list" role="group" aria-label="Crop shape">
+                    {% for label,w,h in [('Original',5,4),('1:1',1,1),('4:5',4,5),('9:16',9,16),('16:9',16,9)] %}
+                    <button data-ratio="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+                        <span aria-hidden="true" style="aspect-ratio:{{ w }}/{{ h }}"></span>{{ label }}
+                    </button>
+                    {% endfor %}
+                </div>
+                <label class="zoom-row">Zoom <input type="range" id="edit-zoom" min="100" max="300" value="100"><output for="edit-zoom">100%</output></label>
+                <div class="edit-dimensions">
+                    <label>Width (px)<input type="number" inputmode="numeric" min="1" id="output-width" required></label>
+                    <i class="fa-solid fa-link" aria-label="Linked dimensions"></i>
+                    <label>Height (px)<input type="number" inputmode="numeric" min="1" id="output-height" required></label>
+                </div>
+                <section class="edit-background">
+                    <h3>Background</h3>
+                    <button id="remove-bg" class="soft-action"><i class="fa-solid fa-scissors"></i> Remove background</button>
+                    <p id="bg-status" role="status" class="fine">Sends the original to the app server for a cutout.</p>
+                    <div id="background-options" hidden>
+                        <div class="swatches" role="group" aria-label="Background color">
+                            {% for name,color in [('Transparent',''),('White','#ffffff'),('Dark','#182237'),('Lavender','#dcd6ff'),('Sky','#bdeaff')] %}
+                            <button data-fill="{{ color }}" title="{{ name }}" aria-label="{{ name }}" aria-pressed="false" style="--fill:{{ color or 'transparent' }}"></button>
+                            {% endfor %}
+                            <label title="Custom color"><input id="custom-fill" type="color" value="#ffc088" aria-label="Custom color"></label>
+                        </div>
+                        <button class="text-action" id="restore-bg">Restore original background</button>
                     </div>
-                    <img id="image-after" src="" alt="Edited Image" class="zoomable hidden">
-                    <a id="download-edited-btn" href="#" download="background_removed.png" class="button hidden" style="margin-top: 1rem;">
-                        <i class="fa-solid fa-download"></i> Download Image
-                    </a>
-                </article>
-            </div>
-        </section>
-
-        <div id="global-loader-container" class="hidden">
-            <div class="loader"></div>
-            <p class="loader-text">Removing background...</p>
+                </section>
+                <div id="error-message" role="alert" class="studio-error" hidden></div>
+                <button id="download-edited-btn" class="primary-image"><i class="fa-solid fa-download"></i> Download PNG</button>
+            </article>
         </div>
-        <div id="error-message" class="hidden error-message-global"></div>
-
     </main>
-
-    <div id="zoom-modal-backdrop" class="zoom-modal-backdrop-class hidden">
-        <div id="zoom-modal-content" class="zoom-modal-content-class">
-            <img id="zoom-modal-img" src="" alt="Zoomed Image" />
-        </div>
-    </div>
-
-    <script src="{{ url_for('static', filename='js/edit.js') }}"></script>
+    <script src="{{ url_for('static',filename='js/edit.js') }}"></script>
 </body>
 </html>

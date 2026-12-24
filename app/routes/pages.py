@@ -1,10 +1,11 @@
 from contextlib import closing
 
-from flask import render_template
+from flask import jsonify, render_template, url_for
 from flask_login import current_user, login_required
 
 from app import app
 from app.history_db import get_db_connection, is_generated
+from app.services import cloudinary_helper
 from app.services.media import display_name
 
 
@@ -18,27 +19,47 @@ def about():
     return render_template("about.html")
 
 
-@app.route("/dashboard")
-@login_required
-def dashboard():
-    """Show tools and the current user’s last four images."""
+def _recent_images():
     with closing(get_db_connection()) as conn:
         rows = conn.execute(
             "SELECT id, filename, upload_timestamp, predictions FROM upload_history "
             "WHERE user_id = ? ORDER BY id DESC LIMIT 4",
             (current_user.id,),
         ).fetchall()
-    recent = [
+    return [
         dict(row, filename=display_name(row), generated=is_generated(row["predictions"]))
         for row in rows
     ]
-    return render_template("dashboard.html", recent=recent)
+
+
+@app.get("/api/recent-images")
+@login_required
+def recent_images():
+    """Offer the signed-in user's recent images through the protected media routes."""
+    return jsonify(
+        [
+            dict(
+                url=url_for(
+                    "generated_file" if item["generated"] else "uploaded_file",
+                    filename=item["filename"],
+                ),
+                label=("Generation" if item["generated"] else "Analysis") + f" #{item['id']}",
+            )
+            for item in _recent_images()
+        ]
+    )
+
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    return render_template("dashboard.html", recent=_recent_images())
 
 
 @app.route("/analyzer")
 @login_required
 def analyzer():
-    return render_template("analyzer.html")
+    return render_template("analyzer.html", cloud_enabled=cloudinary_helper.is_enabled())
 
 
 @app.route("/palette_generator")

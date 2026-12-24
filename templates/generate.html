@@ -1,779 +1,135 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Image generator &middot; AI Image Suite</title>
     {% include '_head.html' %}
-    <style>
-        /* Horizontal scroll for templates */
-
-
-        /* Compact Advanced Details */
-        summary.advanced-summary {
-            font-size: 0.9em;
-            color: var(--pico-muted-color);
-            margin-bottom: 1rem;
-            font-weight: 500;
-        }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static',filename='css/image-tools.css') }}">
 </head>
-
 <body class="page-generate">
-
     {% include '_nav.html' %}
-
-    <main id="content" class="container page-wrapper">
-        <div class="tool-heading"><h1>Image generator</h1><p>Start with a reference image or describe a new scene.</p></div>
-
-        <!-- Simple Tab Navigation -->
-        <div class="gen-tabs" role="tablist">
-            <button class="gen-tab active" data-tab="image-to-image" role="tab" aria-selected="true">
-                <i class="fa-solid fa-clone"></i> Image to Image
-            </button>
-            <button class="gen-tab" data-tab="text-to-image" role="tab" aria-selected="false">
-                <i class="fa-solid fa-keyboard"></i> Text to Image
-            </button>
+    {% from '_picker.html' import picker %}
+    <main id="content" class="container page-wrapper image-tools">
+        <div class="studio-title">
+            <div><h1>Image generator</h1><p>Start with a description or use a photo as inspiration.</p></div>
+            <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
-
-        <!-- Tab: Text to Image -->
-        <div class="gen-tab-content" id="text-to-image-content">
-
-            <article id="prompt-helper-card">
-                <hgroup>
-                    <h2>Need an idea?</h2>
-                    <p>Enter a single word (e.g., "dragon", "forest", "cyberpunk") and let AI create a rich prompt for
-                        you.</p>
-                </hgroup>
-                <div class="grid grid-class-2-col-input-btn">
-                    <input type="text" id="prompt-idea-input" placeholder="Enter one word...">
-                    <button id="prompt-idea-btn" aria-busy="false">Generate Prompt Idea</button>
-                </div>
-                <div id="prompt-suggestion-container" class="hidden">
-                    <div class="copyable-container">
-                        <pre id="prompt-suggestion-box"></pre>
-                        <button id="copy-suggestion-btn" class="copy-btn" data-clipboard-target="#prompt-suggestion-box"
-                            title="Copy Suggestion">
-                            <i class="fa-regular fa-copy"></i>
-                        </button>
+        <div class="studio-columns">
+            <article class="controls-card">
+                <form id="generate-form" action="{{ url_for('generate_image_api') }}" data-reference="{{ url_for('generate_image_from_image_api') }}">
+                    <div class="mode-tabs" role="tablist" aria-label="Image source">
+                        <button type="button" id="text-tab" role="tab" data-tab="text-to-image" aria-selected="true" aria-controls="text-panel"><i class="fa-solid fa-pen-nib"></i> From text</button>
+                        <button type="button" id="photo-tab" role="tab" data-tab="image-to-image" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-regular fa-image"></i> From photo</button>
                     </div>
-                    <button id="use-suggestion-btn" class="secondary outline">Use This Prompt</button>
-                </div>
-            </article>
-
-            <article>
-                <hgroup>
-                    <h2>Describe your image</h2>
-                    <p>Describe the subject, lighting and style you want.</p>
-                </hgroup>
-                <form id="generate-form">
-                    <label for="prompt">
-                        Enter your prompt
-                        <textarea id="prompt" name="prompt" rows="3"
-                            placeholder="e.g., A cinematic shot of a raccoon astronaut in a field of glowing mushrooms"
-                            required></textarea>
-                    </label>
-
-                    <!-- Prompt Templates -->
-
-
-
-
-                    <details class="advanced-settings-details">
-                        <summary class="advanced-summary">⚙️ Advanced Options (Model, Custom Name)</summary>
-
-                        <label for="custom-name">
-                            Custom Name (Optional)
-                            <input type="text" id="custom-name" name="custom_name"
-                                placeholder="e.g., My Dragon Artwork..." maxlength="100">
-                        </label>
-
-                        <label for="model-provider">
-                            AI Model Provider
-                            <select id="model-provider" name="model_provider">
-                                <option value="auto" selected>🔄 Auto (Best Available)</option>
-                                <option value="huggingface">🤗 HuggingFace (SDXL, FLUX)</option>
-                                <option value="pollinations_turbo" selected>🌸 Pollinations (Turbo - Fast/Stylized)
-                                </option>
-                                <option value="pollinations_flux">✨ Pollinations (Flux - Realistic)</option>
-                            </select>
-                            <small style="color: var(--pico-muted-color);">Turbo = Best for Art. Flux = Best for
-                                Photos.</small>
-                        </label>
-                    </details>
-
-                    <button type="submit" id="generate-submit-btn">Generate Image</button>
-                </form>
-
-                <!-- Enhanced Loader -->
-                <div id="loader-container" class="hidden">
-                    <div class="loader"></div>
-                    <p class="loader-text">Generating your image...</p>
-                    <p class="loader-subtitle">This typically takes 15-30 seconds</p>
-                    <p class="loader-tip" id="loader-tip">💡 Tip: Adding style keywords like "cinematic" or "detailed"
-                        improves results!</p>
-                </div>
-                <div id="error-message" class="hidden error-message-global"></div>
-
-                <section id="results-container" class="hidden">
-                    <h3>Generated Image:</h3>
-                    <img id="generated-image" src="" alt="Generated Image" class="zoomable">
-
-                    <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                        <button id="download-generated-image-btn" class="button">Download Image</button>
-                        <button id="edit-generated-image-btn" class="button secondary outline">Edit Image</button>
-                    </div>
-                </section>
-            </article>
-
-            <article id="image-editor-section" class="hidden" style="margin-top: 2rem;">
-                <h3>Image Editor</h3>
-                <div class="editor-grid-class">
-                    <div class="editor-canvas-wrapper">
-                        <canvas id="image-editor-canvas"
-                            style="width: 100%; border-radius: var(--pico-border-radius); border: 1px solid var(--pico-card-border-color);"></canvas>
-                    </div>
-                    <div class="editor-controls">
-                        <details open>
-                            <summary>Add Text</summary>
-                            <label for="text-overlay-input">Text</label>
-                            <input type="text" id="text-overlay-input" placeholder="Enter text...">
-                            <div class="grid">
-                                <label for="text-color">
-                                    Color
-                                    <input type="color" id="text-color" value="#000000">
-                                </label>
-                                <label for="text-size">
-                                    Size (px)
-                                    <input type="number" id="text-size" value="30">
-                                </label>
-                            </div>
-                            <button id="add-text-btn" class="small">Add Text</button>
-                        </details>
-
-                        <details open>
-                            <summary>Apply Filter</summary>
-                            <label for="filter-select">Filter</label>
-                            <select id="filter-select">
-                                <option value="none">None</option>
-                                <option value="grayscale">Grayscale</option>
-                                <option value="sepia">Sepia</option>
-                                <option value="invert">Invert</option>
-                            </select>
-                            <button id="apply-filter-btn" class="small">Apply Filter</button>
-                        </details>
-
-                        <hr>
-
-                        <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem;">
-                            <button id="reset-editor-btn" class="secondary outline">Reset</button>
-                            <button id="download-edited-image-btn">Download Edited</button>
+                    <div role="tabpanel" id="text-panel" aria-labelledby="text-tab">
+                        <div class="label-line">
+                            <label for="prompt">Describe your image</label>
+                            <button type="button" id="enhance" class="text-action" disabled><i class="fa-solid fa-wand-magic-sparkles"></i> Improve prompt</button>
+                        </div>
+                        <textarea id="prompt" name="prompt" rows="4" maxlength="1200" required placeholder="A quiet café in the rain, warm window light, cinematic street photography…"></textarea>
+                        <div class="prompt-meta"><button type="button" id="suggest" class="text-action"><i class="fa-solid fa-shuffle"></i> Try an idea</button>
+                            <button type="button" class="text-action" id="undo" hidden>Undo</button>
+                            <small id="char-count">0 / 1200</small>
                         </div>
                     </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- Tab: Image to Image -->
-        <div class="gen-tab-content active" id="image-to-image-content">
-            <article id="generate-from-image-card">
-                <hgroup>
-                    <h2>Reference image</h2>
-                    <p>Choose an image and a style for your new version.</p>
-                </hgroup>
-
-                <form id="generate-from-image-form">
-                    <label for="image-file-input" class="drop-zone">
-                        <span class="drop-zone-prompt">Drop an image here or</span>
-                        <input type="button" value="Choose image" class="secondary"
-                            onclick="document.getElementById('image-file-input').click();" />
-                        <span id="image-file-input-filename" class="file-input-filename">JPEG, PNG, WebP or GIF</span>
-                    </label>
-                    <input type="file" id="image-file-input" name="init_image" required class="hidden" accept="image/*">
-
-                    <div class="image-preview-container hidden" id="image-upload-preview-container">
-                        <img id="image-upload-preview" src="#" alt="Image Preview" />
+                    <div role="tabpanel" id="photo-panel" aria-labelledby="photo-tab" hidden>
+                        {{ picker(true) }}
+                        <p class="fine">AI describes the photo to create a new variation. Details may change.</p>
                     </div>
-
-                    <label for="style-preset-img">
-                        Choose a Target Style
-                        <select id="style-preset-img" name="style">
-                            <option value="none" selected>Keep Original Style</option>
-                            <option value="cinematic">🎬 Cinematic</option>
-                            <option value="anime">🎨 Anime / Manga</option>
-                            <option value="photorealistic">📸 Photorealistic</option>
-                            <option value="digital-art">🖌️ Digital Art</option>
-                            <option value="oil-painting">🖼️ Oil Painting</option>
-                            <option value="cyberpunk">🌆 Cyberpunk</option>
-                            <option value="low-poly">🧊 Low Poly</option>
-                            <option value="pixel-art">👾 Pixel Art</option>
-                        </select>
-                    </label>
-
-
-
-                    <details class="advanced-settings-details">
-                        <summary class="advanced-summary">⚙️ Advanced Options (Model, Custom Name)</summary>
-                        <label for="custom-name-img">
-                            Custom Name (Optional)
-                            <input type="text" id="custom-name-img" name="custom_name"
-                                placeholder="e.g., Portrait Recreation..." maxlength="100">
-                        </label>
-
-                        <label for="model-provider-img">
-                            AI Model Provider
-                            <select id="model-provider-img" name="model_provider">
-                                <option value="auto" selected>🔄 Auto (Best Available)</option>
-                                <option value="huggingface">🤗 HuggingFace (SDXL, FLUX)</option>
-                                <option value="pollinations_turbo" selected>🌸 Pollinations (Turbo - Fast/Stylized)
-                                </option>
-                                <option value="pollinations_flux">✨ Pollinations (Flux - Realistic)</option>
+                    <div class="selectors">
+                        <label>Model
+                            <select id="model-provider" name="model_provider">
+                                <option value="auto">Auto</option>
+                                <option value="cloudflare_flux">Cloudflare FLUX</option>
+                                <option value="pollinations_flux">Pollinations FLUX</option>
+                                <option value="pollinations_turbo">Pollinations Z-Image Turbo</option>
+                                <option value="huggingface">Hugging Face</option>
                             </select>
                         </label>
+                        <label>Style
+                            <select name="style" id="image-style">
+                                {% for value,label in [('none','No preset'),('photorealistic','Photo'),('cinematic','Cinematic'),('digital-art','Illustration'),('anime','Anime'),('oil-painting','Oil painting'),('cyberpunk','Cyberpunk'),('low-poly','Low poly'),('pixel-art','Pixel art')] %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                    <fieldset class="size-options">
+                        <legend>Image shape</legend>
+                        {% for value,label,ratio in [('square','Square','1:1'), ('portrait','Portrait','3:4'), ('landscape','Landscape','4:3')] %}
+                        <label><input type="radio" name="aspect" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+                            <span class="aspect-icon {{ value }}"></span>{{ label }} <small>{{ ratio }}</small>
+                        </label>
+                        {% endfor %}
+                    </fieldset>
+                    <details class="extra-options">
+                        <summary>More options</summary>
+                        <label>Image name <input name="custom_name" maxlength="100" placeholder="Optional name for history"></label>
+                        <label class="tag-toggle"><input type="checkbox" name="ai_tags"> Ask AI to tag the result</label>
+                        <p class="fine">By default, tags come from the prompt. AI tags send the result to a vision provider.</p>
                     </details>
-
-                    <button type="submit" id="generate-from-image-btn" aria-busy="false" disabled>Duplicate
-                        Image</button>
+                    <p id="provider-hint" class="fine"></p>
+                    <div class="studio-error" role="alert" id="generate-error" hidden></div>
+                    <button type="submit" class="primary-image" id="generate-submit-btn" disabled>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Generate image</span>
+                    </button>
                 </form>
-
-                <div id="image-to-image-loader" class="hidden" style="margin-top: 1rem;">
-                    <div class="loader"></div>
-                    <p class="loader-text" style="color: var(--pico-color);">Generating... This may take a moment.</p>
+            </article>
+            <article id="image-stage" tabindex="-1">
+                <div id="inspiration">
+                    <div class="stage-title"><h2>Inspiration</h2><span class="fine">Sample images</span></div>
+                    <div class="scene sample-art" data-scene="sunset" role="img" aria-label="A violet alpine valley at sunset"></div>
+                    <div class="idea-options" aria-label="Choose an example">
+                        {% for scene,label,prompt in [
+                            ('sunset','Alpine glow','A violet alpine lake winding between snowcapped peaks, a huge peach sun at dusk, layered mist, dreamy landscape illustration'),
+                            ('music','Product shot','Forest green headphones against a mint backdrop, soft studio shadows, minimalist product photography'),
+                            ('bloom','Flowers','Orange and coral poppies on a blush pink background, translucent petals, close-up botanical photography'),
+                            ('flight','In flight','A white passenger jet climbing into a vivid blue sky, viewed from below, crisp afternoon light')
+                        ] %}
+                        <button type="button" data-idea="{{ prompt }}" data-label="{{ label }}" aria-label="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span class="scene" data-scene="{{ scene }}"></span></button>
+                        {% endfor %}
+                    </div>
+                    <div class="stage-title"><h3 id="idea-title">Alpine glow</h3><button type="button" id="use-idea" class="text-action">Use prompt <i class="fa-solid fa-arrow-right"></i></button></div>
+                    <p id="idea-copy"></p>
                 </div>
-                <div id="image-to-image-error" class="hidden error-message-global"></div>
-
-                <section id="image-to-image-results-container" class="hidden" style="margin-top: 1.5rem;">
-                    <h3>Generated "Duplicate" Image:</h3>
-                    <div class="grid two-col-grid">
-                        <article class="result-card-original">
-                            <h4>Original</h4>
-                            <img id="i2i-original-image" src="" alt="Original" class="zoomable">
-                        </article>
-                        <article class="result-card-original">
-                            <h4>Generated</h4>
-                            <img id="i2i-generated-image" src="" alt="Generated" class="zoomable">
-                        </article>
+                <div id="generation-result" hidden>
+                    <div class="stage-title"><h2>Your image</h2>
+                        <a class="text-action" id="open-image" target="_blank" rel="noopener"><i class="fa-solid fa-expand"></i> Full size</a>
                     </div>
-
-                    <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                        <button id="i2i-regenerate-btn" class="button secondary outline">
-                            <i class="fa-solid fa-rotate"></i> Regenerate
-                        </button>
-                        <a id="i2i-download-btn" href="#" download="generated_duplicate.png" class="button">
-                            <i class="fa-solid fa-download"></i> Download
-                        </a>
+                    <div class="result-art">
+                        <img id="generated-image" alt="Generated result">
+                        <canvas id="image-editor-canvas" hidden aria-label="Edited preview"></canvas>
                     </div>
-                    <small
-                        style="display: block; text-align: center; margin-top: 0.5rem; color: var(--pico-muted-color);">
-                        Don't like the result? Click Regenerate for a new variation!
-                    </small>
-                </section>
+                    <p class="fine" id="result-meta"></p>
+                    <div class="output-actions">
+                        <button id="download-generated-image-btn" class="primary-image"><i class="fa-solid fa-download"></i> Download</button>
+                        <button id="edit-generated-image-btn" class="soft-action" aria-controls="quick-edit" aria-expanded="false"><i class="fa-solid fa-sliders"></i> Quick edit</button>
+                    </div>
+                    <div id="quick-edit" hidden>
+                        <label for="overlay">Add text</label>
+                        <input id="overlay" maxlength="90" placeholder="Optional caption">
+                        <div class="caption-controls">
+                            <label>Filter<select id="filter"><option value="none">Original</option><option value="grayscale(1)">Mono</option><option value="sepia(1)">Sepia</option><option value="invert(1)">Invert</option></select></label>
+                            <label>Size<input id="font-size" type="number" value="48" min="10" max="240"></label>
+                            <label>Color<input id="ink" type="color" value="#ffffff"></label>
+                        </div>
+                        <div class="stage-title"><small>Tap the image to position text. Edits stay on this device.</small><button class="text-action" id="reset-edits">Reset</button></div>
+                    </div>
+                    <div class="result-links">
+                        <button id="another" class="text-action"><i class="fa-solid fa-rotate"></i> Generate again</button>
+                        <a id="view-reference" target="_blank" rel="noopener" hidden>Original photo</a>
+                        <a id="view-history" hidden>History</a>
+                    </div>
+                </div>
+                <div class="busy-panel" id="generation-busy" role="status" hidden>
+                    <i class="fa-solid fa-spinner fa-spin"></i><strong>Creating your image…</strong>
+                    <small>Keep this page open. The result will appear here.</small>
+                </div>
             </article>
         </div>
-
-        <div id="api-counter-widget" class="api-counter-widget-class">
-        </div>
-
+        <p class="visually-hidden" role="status" id="generate-status"></p>
     </main>
-
-    <div id="zoom-modal-backdrop" class="zoom-modal-backdrop-class hidden">
-        <div id="zoom-modal-content" class="zoom-modal-content-class">
-            <img id="zoom-modal-img" src="" alt="Zoomed Image" />
-        </div>
-    </div>
-
-    <script src="/static/vendor/clipboard/dist/clipboard.min.js"></script>
-    <script>
-        // MERGED SCRIPT
-        // This now contains the logic from BOTH
-        // generate.html AND image_creator.js
-        document.addEventListener('DOMContentLoaded', () => {
-
-            // --- Tab Navigation ---
-            const tabs = document.querySelectorAll('.gen-tab');
-            const tabContents = document.querySelectorAll('.gen-tab-content');
-
-            tabs.forEach(tab => {
-                tab.addEventListener('click', () => {
-                    const targetId = tab.dataset.tab + '-content';
-
-                    // Update tab buttons
-                    tabs.forEach(t => {
-                        t.classList.remove('active');
-                        t.setAttribute('aria-selected', 'false');
-                    });
-                    tab.classList.add('active');
-                    tab.setAttribute('aria-selected', 'true');
-
-                    // Update tab content
-                    tabContents.forEach(content => {
-                        content.classList.remove('active');
-                        if (content.id === targetId) {
-                            content.classList.add('active');
-                        }
-                    });
-                });
-            });
-
-
-
-            // --- Loading Tips ---
-            const loaderTips = [
-                "💡 Tip: Adding style keywords like 'cinematic' or 'detailed' improves results!",
-                "🎨 Tip: Try specifying lighting conditions like 'golden hour' or 'neon glow'",
-                "✨ Tip: Use descriptive adjectives for better quality: 'intricate', 'vibrant', 'ethereal'",
-                "📸 Tip: Add camera angles like 'close-up', 'wide shot', or 'low angle' for dynamic images",
-                "🖼️ Tip: Reference art styles: 'oil painting style', 'watercolor', 'digital art'",
-            ];
-
-            function getRandomTip() {
-                return loaderTips[Math.floor(Math.random() * loaderTips.length)];
-            }
-
-            // --- Elements from generate.html ---
-            const form = document.getElementById('generate-form');
-            const mainPromptTextarea = document.getElementById('prompt');
-            const loader = document.getElementById('loader');
-            const resultsContainer = document.getElementById('results-container');
-            const errorMessage = document.getElementById('error-message');
-            const generatedImage = document.getElementById('generated-image');
-            const generateBtn = document.getElementById('generate-submit-btn');
-            const ideaInput = document.getElementById('prompt-idea-input');
-            const ideaBtn = document.getElementById('prompt-idea-btn');
-            const suggestionContainer = document.getElementById('prompt-suggestion-container');
-            const suggestionBox = document.getElementById('prompt-suggestion-box');
-            const copySuggestionBtn = document.getElementById('copy-suggestion-btn');
-            const useSuggestionBtn = document.getElementById('use-suggestion-btn');
-            const counterSummary = document.getElementById('api-counter-summary');
-            const counterDetails = document.getElementById('api-counter-details');
-            const totalCountDisplay = document.getElementById('api-total-count');
-            const geminiCountDisplay = document.getElementById('api-gemini-count');
-            const imageGenCountDisplay = document.getElementById('api-image-gen-count');
-            const resetCountBtn = document.getElementById('reset-api-count-btn');
-            const zoomModal = document.getElementById('zoom-modal-backdrop');
-            const zoomImg = document.getElementById('zoom-modal-img');
-
-            // --- Elements from image_creator.js ---
-            const promptInput = document.getElementById('prompt'); // Already defined
-            const generateImageBtn = document.getElementById('generate-submit-btn'); // Already defined
-            const generationLoader = document.getElementById('loader'); // Already defined
-            const generationError = document.getElementById('error-message'); // Already defined
-            const generatedImagePreview = document.getElementById('results-container'); // Mapped to results container
-            const generatedImageDisplay = document.getElementById('generated-image'); // Already defined
-            const downloadGeneratedImageBtn = document.getElementById('download-generated-image-btn');
-            const editGeneratedImageBtn = document.getElementById('edit-generated-image-btn');
-
-            const imageEditorSection = document.getElementById('image-editor-section');
-            const canvas = document.getElementById('image-editor-canvas');
-            const ctx = canvas.getContext('2d');
-            const textOverlayInput = document.getElementById('text-overlay-input');
-            const textColorInput = document.getElementById('text-color');
-            const textSizeInput = document.getElementById('text-size');
-            const addTextBtn = document.getElementById('add-text-btn');
-            const filterSelect = document.getElementById('filter-select');
-            const applyFilterBtn = document.getElementById('apply-filter-btn');
-            const resetEditorBtn = document.getElementById('reset-editor-btn');
-            const downloadEditedImageBtn = document.getElementById('download-edited-image-btn');
-
-            // --- MODIFICATION 2: New elements for Image-to-Image ---
-            const i2iForm = document.getElementById('generate-from-image-form');
-            const i2iFileInput = document.getElementById('image-file-input');
-            const i2iFileLabel = document.getElementById('image-file-input-filename');
-            const i2iPreviewContainer = document.getElementById('image-upload-preview-container');
-            const i2iPreviewImg = document.getElementById('image-upload-preview');
-            const i2iSubmitBtn = document.getElementById('generate-from-image-btn');
-            const i2iLoader = document.getElementById('image-to-image-loader');
-            const i2iError = document.getElementById('image-to-image-error');
-            const i2iResultsContainer = document.getElementById('image-to-image-results-container');
-            const i2iOriginalImg = document.getElementById('i2i-original-image');
-            const i2iGeneratedImg = document.getElementById('i2i-generated-image');
-            const i2iDownloadBtn = document.getElementById('i2i-download-btn');
-            const i2iRegenerateBtn = document.getElementById('i2i-regenerate-btn');
-            const i2iDropZone = document.querySelector('label[for="image-file-input"]');
-            let i2iSelectedFile = null;
-            let i2iLastFormData = null; // Store form data for regeneration
-            // --- End of new elements ---
-
-
-            let originalImage = new Image(); // Stores the original generated image for reset
-            let currentImageSrc = ''; // Stores the URL of the current image being edited
-            let currentFilters = []; // To keep track of applied filters
-
-            // --- localStorage Keys (from generate.html) ---
-            const storageKeyPrefix = 'generatePage_';
-            const geminiStorageKey = storageKeyPrefix + 'geminiApiCount';
-            const imageGenStorageKey = storageKeyPrefix + 'imageGenApiCount';
-            let geminiApiCount = 0;
-            let imageGenApiCount = 0;
-
-            // --- Counter Logic (from generate.html) ---
-            function loadCounts() {
-                const storedGeminiCount = localStorage.getItem(geminiStorageKey);
-                const storedImageGenCount = localStorage.getItem(imageGenStorageKey);
-                geminiApiCount = storedGeminiCount ? parseInt(storedGeminiCount, 10) : 0;
-                imageGenApiCount = storedImageGenCount ? parseInt(storedImageGenCount, 10) : 0;
-                updateCountDisplays();
-            }
-            function updateCountDisplays() {
-                const total = geminiApiCount + imageGenApiCount;
-                if (totalCountDisplay) totalCountDisplay.textContent = total;
-                if (geminiCountDisplay) geminiCountDisplay.textContent = geminiApiCount;
-                if (imageGenCountDisplay) imageGenCountDisplay.textContent = imageGenApiCount;
-            }
-            function incrementCount(type) {
-                if (type === 'gemini') {
-                    geminiApiCount++; localStorage.setItem(geminiStorageKey, geminiApiCount.toString());
-                } else if (type === 'imageGen') {
-                    imageGenApiCount++; localStorage.setItem(imageGenStorageKey, imageGenApiCount.toString());
-                }
-                updateCountDisplays();
-            }
-            if (resetCountBtn) {
-                resetCountBtn.addEventListener('click', () => {
-                    geminiApiCount = 0; imageGenApiCount = 0; updateCountDisplays();
-                    localStorage.removeItem(geminiStorageKey); localStorage.removeItem(imageGenStorageKey);
-                    counterDetails.classList.remove('visible'); counterSummary.setAttribute('aria-expanded', 'false');
-                });
-            }
-            if (counterSummary && counterDetails) {
-                counterSummary.addEventListener('click', (event) => { event.stopPropagation(); const isVisible = counterDetails.classList.toggle('visible'); counterSummary.setAttribute('aria-expanded', isVisible.toString()); });
-                document.addEventListener('click', (event) => { if (!counterDetails.contains(event.target) && !counterSummary.contains(event.target)) { if (counterDetails.classList.contains('visible')) { counterDetails.classList.remove('visible'); counterSummary.setAttribute('aria-expanded', 'false'); } } });
-            }
-            loadCounts();
-
-            // --- Prompt Helper Logic (from generate.html) ---
-            if (ideaBtn) {
-                ideaBtn.addEventListener('click', async () => {
-                    const idea = ideaInput.value.trim(); if (!idea) return alert('Please enter an idea.');
-                    ideaBtn.setAttribute('aria-busy', 'true'); ideaBtn.disabled = true; suggestionContainer.classList.add('hidden'); errorMessage.classList.add('hidden');
-                    try {
-                        const response = await fetch('/generate-prompt-idea', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea }) });
-                        const data = await response.json(); if (!response.ok) throw new Error(data.error);
-                        suggestionBox.textContent = data.prompt; suggestionContainer.classList.remove('hidden'); incrementCount('gemini');
-                    } catch (error) { errorMessage.textContent = `Prompt Idea Error: ${error.message}`; errorMessage.classList.remove('hidden'); }
-                    finally { ideaBtn.setAttribute('aria-busy', 'false'); ideaBtn.disabled = false; }
-                });
-            }
-            if (useSuggestionBtn) {
-                useSuggestionBtn.addEventListener('click', () => {
-                    const promptText = suggestionBox.textContent;
-                    mainPromptTextarea.value = promptText;
-                    mainPromptTextarea.focus();
-                });
-            }
-
-            // --- Image Generation Form Logic (MERGED) ---
-            const loaderContainer = document.getElementById('loader-container');
-            const loaderTip = document.getElementById('loader-tip');
-
-            form.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const formData = new FormData(form);
-                resultsContainer.classList.add('hidden');
-                errorMessage.classList.add('hidden');
-
-                // Show enhanced loader with random tip
-                if (loaderContainer) {
-                    loaderContainer.classList.remove('hidden');
-                    if (loaderTip) loaderTip.textContent = getRandomTip();
-                }
-                generateBtn.disabled = true;
-                imageEditorSection.classList.add('hidden');
-
-                try {
-                    const response = await fetch('/generate-image', { method: 'POST', body: formData });
-                    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'An unknown server error occurred.');
-
-                    // This logic is from generate.html
-                    currentImageSrc = data.image_url;
-                    generatedImage.src = data.image_url;
-                    resultsContainer.classList.remove('hidden');
-                    incrementCount('imageGen');
-
-                    // --- ADDED: This logic is from image_creator.js ---
-                    // Load image into editor for potential editing
-                    originalImage.onload = () => {
-                        canvas.width = originalImage.width;
-                        canvas.height = originalImage.height;
-                        drawCanvasImage(originalImage); // Draw original image to canvas
-                    };
-                    originalImage.src = currentImageSrc;
-                    // --- End of added logic ---
-
-                } catch (error) {
-                    errorMessage.textContent = `Error: ${error.message}`;
-                    errorMessage.classList.remove('hidden');
-                } finally {
-                    if (loaderContainer) loaderContainer.classList.add('hidden');
-                    generateBtn.disabled = false;
-                }
-            });
-
-
-            // --- MODIFICATION 3: New "Generate from Image" Logic ---
-            function handleI2IFileSelect(file) {
-                if (!file || !file.type.startsWith('image/')) {
-                    alert('Please select an image file.');
-                    i2iSelectedFile = null;
-                    i2iSubmitBtn.disabled = true;
-                    return;
-                }
-                i2iSelectedFile = file;
-                const previewUrl = URL.createObjectURL(file);
-                i2iPreviewImg.src = previewUrl;
-                i2iPreviewContainer.classList.remove('hidden');
-                i2iFileLabel.textContent = file.name;
-                i2iSubmitBtn.disabled = false;
-
-                // Need to update the file input's files list manually
-                const dataTransfer = new DataTransfer();
-                dataTransfer.items.add(i2iSelectedFile);
-                i2iFileInput.files = dataTransfer.files;
-            }
-
-            if (i2iFileInput) {
-                i2iFileInput.addEventListener('change', (e) => {
-                    if (e.target.files && e.target.files.length > 0) {
-                        handleI2IFileSelect(e.target.files[0]);
-                    }
-                });
-            }
-
-            if (i2iDropZone) {
-                i2iDropZone.addEventListener('dragover', (e) => {
-                    e.preventDefault();
-                    i2iDropZone.classList.add('drag-over');
-                });
-                i2iDropZone.addEventListener('dragleave', () => {
-                    i2iDropZone.classList.remove('drag-over');
-                });
-                i2iDropZone.addEventListener('drop', (e) => {
-                    e.preventDefault();
-                    i2iDropZone.classList.remove('drag-over');
-                    if (e.dataTransfer.files.length > 0) {
-                        handleI2IFileSelect(e.dataTransfer.files[0]);
-                    }
-                });
-            }
-
-            if (i2iForm) {
-                // Shared function to perform image-to-image generation
-                async function performI2IGeneration(formData) {
-                    i2iLoader.classList.remove('hidden');
-                    i2iError.classList.add('hidden');
-                    i2iResultsContainer.classList.add('hidden');
-                    i2iSubmitBtn.setAttribute('aria-busy', 'true');
-                    i2iSubmitBtn.disabled = true;
-                    if (i2iRegenerateBtn) i2iRegenerateBtn.disabled = true;
-
-                    try {
-                        // Send the image to the new endpoint
-                        const response = await fetch('/generate-image-from-image', {
-                            method: 'POST',
-                            body: formData // Sends the file
-                        });
-
-                        const data = await response.json();
-                        if (!response.ok) {
-                            throw new Error(data.error || 'An unknown server error occurred.');
-                        }
-
-                        // Populate the results
-                        i2iOriginalImg.src = data.original_image_url;
-                        i2iGeneratedImg.src = data.generated_image_url;
-                        i2iDownloadBtn.href = data.generated_image_url;
-                        i2iResultsContainer.classList.remove('hidden');
-
-                        // Increment both counters (Gemini for prompt, Image Gen for result)
-                        incrementCount('gemini');
-                        incrementCount('imageGen');
-
-                    } catch (error) {
-                        i2iError.textContent = `Error: ${error.message}`;
-                        i2iError.classList.remove('hidden');
-                    } finally {
-                        i2iLoader.classList.add('hidden');
-                        i2iSubmitBtn.setAttribute('aria-busy', 'false');
-                        i2iSubmitBtn.disabled = false;
-                        if (i2iRegenerateBtn) i2iRegenerateBtn.disabled = false;
-                    }
-                }
-
-                // Form submit handler
-                i2iForm.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    if (!i2iSelectedFile) {
-                        alert('Please select an image file to duplicate.');
-                        return;
-                    }
-
-                    const formData = new FormData(i2iForm);
-                    // Store for regeneration
-                    i2iLastFormData = new FormData(i2iForm);
-
-                    await performI2IGeneration(formData);
-                });
-
-                // Regenerate button handler
-                if (i2iRegenerateBtn) {
-                    i2iRegenerateBtn.addEventListener('click', async () => {
-                        if (!i2iSelectedFile) {
-                            alert('Please select an image first.');
-                            return;
-                        }
-
-                        // Create fresh FormData from current form state
-                        const formData = new FormData(i2iForm);
-
-                        // --- flag for backend caching ---
-                        formData.append('regenerate', 'true');
-
-                        await performI2IGeneration(formData);
-                    });
-                }
-            }
-            // --- End of new logic ---
-
-
-
-            // --- Image Editing Functions (from image_creator.js) ---
-            function drawCanvasImage(img, filters = []) {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                if (filters.length > 0) {
-                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                    const pixels = imageData.data;
-                    for (let i = 0; i < pixels.length; i += 4) {
-                        const r = pixels[i]; const g = pixels[i + 1]; const b = pixels[i + 2];
-                        if (filters.includes('grayscale')) {
-                            const gray = (r + g + b) / 3;
-                            pixels[i] = gray; pixels[i + 1] = gray; pixels[i + 2] = gray;
-                        }
-                        if (filters.includes('sepia')) {
-                            pixels[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
-                            pixels[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
-                            pixels[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
-                        }
-                        if (filters.includes('invert')) {
-                            pixels[i] = 255 - r; pixels[i + 1] = 255 - g; pixels[i + 2] = 255 - b;
-                        }
-                    }
-                    ctx.putImageData(imageData, 0, 0);
-                }
-            }
-            if (editGeneratedImageBtn) {
-                editGeneratedImageBtn.addEventListener('click', () => {
-                    if (currentImageSrc) {
-                        imageEditorSection.classList.remove('hidden');
-                        originalImage.onload = () => {
-                            canvas.width = originalImage.width;
-                            canvas.height = originalImage.height;
-                            drawCanvasImage(originalImage);
-                        };
-                        originalImage.src = currentImageSrc;
-                    } else {
-                        alert('Please generate an image first.');
-                    }
-                });
-            }
-            if (addTextBtn) {
-                addTextBtn.addEventListener('click', () => {
-                    const text = textOverlayInput.value.trim();
-                    if (!text || !currentImageSrc) return;
-                    drawCanvasImage(originalImage, currentFilters); // Redraw with filters
-                    ctx.fillStyle = textColorInput.value;
-                    ctx.font = `${textSizeInput.value}px sans-serif`;
-                    const textX = 20;
-                    const textY = parseInt(textSizeInput.value) + 20;
-                    ctx.fillText(text, textX, textY);
-                });
-            }
-            if (applyFilterBtn) {
-                applyFilterBtn.addEventListener('click', () => {
-                    if (!currentImageSrc) { alert('Please generate an image first.'); return; }
-                    const selectedFilter = filterSelect.value;
-                    if (selectedFilter !== 'none') { currentFilters = [selectedFilter]; }
-                    else { currentFilters = []; }
-                    drawCanvasImage(originalImage, currentFilters);
-                });
-            }
-            if (resetEditorBtn) {
-                resetEditorBtn.addEventListener('click', () => {
-                    if (currentImageSrc) {
-                        currentFilters = [];
-                        drawCanvasImage(originalImage);
-                        textOverlayInput.value = '';
-                        textColorInput.value = '#000000';
-                        textSizeInput.value = '30';
-                        filterSelect.value = 'none';
-                    }
-                });
-            }
-
-            // --- Download Functions (from image_creator.js) ---
-            if (downloadGeneratedImageBtn) {
-                downloadGeneratedImageBtn.addEventListener('click', () => {
-                    if (currentImageSrc) {
-                        const link = document.createElement('a');
-                        link.href = currentImageSrc;
-                        link.download = `generated_image_${Date.now()}.png`;
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                    } else {
-                        alert('No image to download.');
-                    }
-                });
-            }
-            if (downloadEditedImageBtn) {
-                downloadEditedImageBtn.addEventListener('click', () => {
-                    if (canvas.width && canvas.height) {
-                        const link = document.createElement('a');
-                        link.download = `edited_image_${Date.now()}.png`;
-                        link.href = canvas.toDataURL('image/png');
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                    } else {
-                        alert('No edited image to download.');
-                    }
-                });
-            }
-
-
-            // --- Global Zoom Logic (from generate.html) ---
-            document.addEventListener('click', (e) => {
-                if (e.target.classList.contains('zoomable')) {
-                    if (e.target.closest('#history-modal-content')) {
-                        zoomModal.style.zIndex = "4000";
-                    } else {
-                        zoomModal.style.zIndex = "3000";
-                    }
-                    zoomImg.src = e.target.src;
-                    zoomModal.classList.remove('hidden');
-                }
-                if (e.target.id === 'zoom-modal-backdrop') {
-                    zoomModal.classList.add('hidden');
-                    zoomImg.src = '';
-                }
-            });
-
-
-            // --- Initialize ClipboardJS (from generate.html) ---
-            const suggestionClipboard = new ClipboardJS('#copy-suggestion-btn');
-            suggestionClipboard.on('success', function (e) {
-                const originalIcon = e.trigger.innerHTML;
-                e.trigger.innerHTML = '<i class="fa-solid fa-check"></i>';
-                e.trigger.classList.add('copied');
-                setTimeout(() => { e.trigger.innerHTML = originalIcon; e.trigger.classList.remove('copied'); }, 1500);
-                e.clearSelection();
-            });
-            suggestionClipboard.on('error', function (e) { alert('Failed to copy suggestion.'); });
-
-            // --- Load state when page loads ---
-        });
-    </script>
+    <script src="{{ url_for('static',filename='js/generate.js') }}"></script>
 </body>
-
 </html>

@@ -1,5 +1,6 @@
 """Local regression tests with temporary databases and no provider calls."""
 
+import base64
 import io
 import json
 import os
@@ -18,6 +19,7 @@ from app import app, db, initialize, mail
 from app.history_db import get_db_connection
 from app.models import PendingVerification, User, utc_now
 from app.services import cloudinary_helper, vision
+from app.services import stability_processor as generator
 
 CLOUD = "https://res.cloudinary.com/example/image/upload/v1/test.png"
 
@@ -86,6 +88,9 @@ class AppTests(unittest.TestCase):
             for asset in re.findall(r"""url_for\(['"]static['"],\s*filename=['"]([^'"]+)""", html):
                 self.assertTrue((Path(app.static_folder) / asset).is_file(), asset)
 
+    def test_recent_images_requires_login(self):
+        self.assertEqual(self.client.get("/api/recent-images").status_code, 302)
+
     def test_history(self):
         self.sign_in()
         conn = get_db_connection()
@@ -101,6 +106,11 @@ class AppTests(unittest.TestCase):
                 )
         finally:
             conn.close()
+        recent = self.client.get("/api/recent-images")
+        self.assertEqual(
+            [item["url"] for item in recent.json], ["/generated/new.png", "/uploads/cloud-1"]
+        )
+        self.assertNotIn(CLOUD.encode(), recent.data)
         for path in ["/history", "/history/1", "/storage", "/dashboard"]:
             response = self.client.get(path)
             self.assertNotIn(CLOUD.encode(), response.data, path)
@@ -258,6 +268,228 @@ class AppTests(unittest.TestCase):
                 response = self.client.post(endpoint, data={"file": (stream, "example.png")})
             self.assert_private_image(response.json[key], other)
 
+    def mock_image_providers(self):
+        self.enterContext(
+            patch.multiple(
+                generator,
+                CLOUDFLARE_API_TOKEN="dummy-cf",
+                CLOUDFLARE_ACCOUNT_ID="a" * 32,
+                POLLINATIONS_API_KEY="dummy",
+            )
+        )
+        self.enterContext(patch.object(cloudinary_helper, "upload_image", return_value=None))
+        cf = self.enterContext(patch.object(generator.requests, "post"))
+        poll = self.enterContext(patch.object(generator.requests, "get"))
+        sample = io.BytesIO()
+        Image.new("RGB", (1024, 1024), "green").save(sample, "JPEG")
+        cf.return_value.status_code = 200
+        cf.return_value.json.return_value = {
+            "success": True,
+            "result": {"image": base64.b64encode(sample.getvalue()).decode()},
+        }
+        poll.return_value.status_code = 200
+        poll.return_value.headers = {"Content-Type": "image/jpeg"}
+        poll.return_value.content = sample.getvalue()
+        return cf, poll
+
+    def test_cloudflare_default_and_manual_sizes(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        for shape, provider, size in [
+            ("square", {}, (1024, 1024)),
+            ("portrait", {"model_provider": "auto"}, (768, 1024)),
+            ("landscape", {"model_provider": "cloudflare_flux"}, (1024, 768)),
+        ]:
+            result = self.client.post(
+                "/generate-image", data={"prompt": "lake", "aspect": shape, **provider}
+            )
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertEqual(result.json["model_provider"], "cloudflare_flux")
+            self.assertFalse(result.json["fallback_used"])
+            meta = result.json["metadata"]
+            self.assertEqual((meta["width"], meta["height"]), size)
+            self.assertEqual(cf.call_args.kwargs["json"], {"prompt": "lake", "steps": 4})
+            self.assertEqual(cf.call_args.kwargs["headers"]["Authorization"], "Bearer dummy-cf")
+            self.assertFalse(cf.call_args.kwargs["allow_redirects"])
+            self.assertTrue(
+                cf.call_args.args[0].endswith("/ai/run/@cf/black-forest-labs/flux-1-schnell")
+            )
+        self.assertEqual(cf.call_count, 3)
+        poll.assert_not_called()
+
+    def test_auto_backup_is_recorded_for_text_and_photo(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        cf.return_value.status_code = 429
+        text = self.client.post("/generate-image", data={"prompt": "lake"})
+        self.assertEqual(poll.call_count, 1)
+        cf.side_effect = generator.requests.Timeout()
+        sample = io.BytesIO(poll.return_value.content)
+        with patch("app.routes.generation.generate_prompt_from_image", return_value="water"):
+            photo = self.client.post(
+                "/generate-image-from-image", data={"init_image": (sample, "lake.jpg")}
+            )
+        self.assertEqual(cf.call_count, 2)
+        self.assertEqual(poll.call_count, 2)
+        self.assertTrue(poll.call_args.args[0].endswith("/water"))
+        for call in poll.call_args_list:
+            self.assertEqual(call.kwargs["params"]["model"], "flux")
+        with closing(get_db_connection()) as conn:
+            for result in (text, photo):
+                self.assertEqual(result.status_code, 200, result.data)
+                row = conn.execute(
+                    "SELECT predictions FROM upload_history WHERE id=?",
+                    (result.json["history_id"],),
+                ).fetchone()
+                for info in (result.json, json.loads(row["predictions"])):
+                    self.assertEqual(info["model_provider"], "pollinations_flux")
+                    self.assertTrue(info["fallback_used"])
+
+    def test_auto_stops_on_rejections_and_manual_cloudflare_never_switches(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        for code, provider in [
+            (400, "auto"),
+            (403, "auto"),
+            (422, "auto"),
+            (429, "cloudflare_flux"),
+            (503, "cloudflare_flux"),
+        ]:
+            cf.return_value.status_code = code
+            result = self.client.post(
+                "/generate-image", data={"prompt": "sky", "model_provider": provider}
+            )
+            self.assertGreaterEqual(result.status_code, 400)
+        cf.return_value.status_code = 200
+        cf.return_value.json.return_value = {"success": False, "errors": ["private refusal"]}
+        result = self.client.post("/generate-image", data={"prompt": "sky"})
+        self.assertEqual(result.status_code, 502)
+        self.assertNotIn(b"private refusal", result.data)
+        poll.assert_not_called()
+
+    def test_auto_without_cloudflare_uses_configured_backup_once(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        poll.return_value.status_code = 402
+        with patch.object(generator, "CLOUDFLARE_API_TOKEN", ""):
+            result = self.client.post("/generate-image", data={"prompt": "sky"})
+        self.assertEqual(result.status_code, 402)
+        cf.assert_not_called()
+        poll.assert_called_once()
+
+    def test_generator_model_size_metadata_and_local_tags(self):
+        self.sign_in()
+        content = io.BytesIO()
+        Image.new("RGB", (12, 16)).save(content, "PNG")
+        with (
+            patch("app.services.stability_processor.POLLINATIONS_API_KEY", "dummy"),
+            patch("app.services.stability_processor.requests.get") as call,
+            patch("app.services.stability_processor.requests.post") as cloudflare,
+            patch.object(cloudinary_helper, "upload_image", return_value=None),
+            patch("app.routes.generation.groq_processor.generate_image_tags") as tagger,
+            patch("app.routes.generation.gemini_processor.generate_image_tags") as backup,
+        ):
+            call.return_value.status_code = 200
+            call.return_value.content = content.getvalue()
+            call.return_value.headers = {"Content-Type": "image/png"}
+            result = self.client.post(
+                "/generate-image",
+                data={
+                    "prompt": "  lake / cafe  ",
+                    "aspect": "portrait",
+                    "style": "cinematic",
+                    "model_provider": "pollinations_flux",
+                },
+            )
+            cloudflare.assert_not_called()
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertFalse(result.json["fallback_used"])
+            self.assertTrue(result.json["image_url"].endswith(".png"))
+            self.assertEqual(result.json["metadata"]["width"], 12)
+            params = call.call_args.kwargs["params"]
+            self.assertEqual(
+                (params["width"], params["height"], params["model"]), (768, 1024, "flux")
+            )
+            self.assertIn("%2F", call.call_args.args[0])
+            self.assertEqual(call.call_args.args[0].count("cinematic"), 1)
+            self.assertEqual(call.call_args.kwargs["headers"]["Authorization"], "Bearer dummy")
+            self.assertEqual(call.call_count, 1)
+            tagger.assert_not_called()
+            backup.assert_not_called()
+            with closing(get_db_connection()) as conn:
+                row = conn.execute(
+                    "SELECT predictions FROM upload_history WHERE id=?",
+                    (result.json["history_id"],),
+                ).fetchone()
+                self.assertEqual(json.loads(row["predictions"])["aspect"], "portrait")
+
+    def test_generation_rejects_invalid_choices_before_request(self):
+        self.sign_in()
+        with patch("app.routes.generation.generate_image_from_prompt") as call:
+            for values in [
+                {"prompt": " "},
+                {"prompt": "a" * 1201},
+                {"aspect": "huge"},
+                {"style": "weird"},
+                {"model_provider": "unknown"},
+            ]:
+                response = self.client.post("/generate-image", data={"prompt": "lake", **values})
+                self.assertEqual(response.status_code, 400)
+            call.assert_not_called()
+
+    def test_selected_model_failure_is_single_request(self):
+        self.sign_in()
+        with (
+            patch("app.services.stability_processor.POLLINATIONS_API_KEY", "dummy"),
+            patch("app.services.stability_processor.requests.get") as call,
+            patch("app.services.stability_processor.requests.post") as cloudflare,
+        ):
+            for code in (402, 429, 503):
+                call.reset_mock()
+                call.return_value.status_code = code
+                call.return_value.text = "private provider error"
+                result = self.client.post(
+                    "/generate-image",
+                    data={
+                        "prompt": "sky",
+                        "model_provider": "pollinations_turbo",
+                        "aspect": "landscape",
+                    },
+                )
+                self.assertEqual(result.status_code, 502 if code == 503 else code)
+                self.assertNotIn(b"private provider error", result.data)
+                self.assertEqual(call.call_count, 1)
+                cloudflare.assert_not_called()
+                options = call.call_args.kwargs["params"]
+                self.assertEqual(
+                    (options["model"], options["width"], options["height"]),
+                    ("z-image-turbo", 1024, 768),
+                )
+
+    def test_references_with_same_name_do_not_reuse_unrelated_description(self):
+        self.sign_in()
+        with (
+            patch(
+                "app.routes.generation.generate_prompt_from_image", return_value="example"
+            ) as describe,
+            patch(
+                "app.routes.generation.generate_image_from_prompt",
+                side_effect=RuntimeError("upstream secret"),
+            ),
+        ):
+            for color in ("blue", "blue", "red"):
+                stream = io.BytesIO()
+                Image.new("RGB", (12, 12), color).save(stream, "PNG")
+                stream.seek(0)
+                response = self.client.post(
+                    "/generate-image-from-image",
+                    data={"init_image": (stream, "photo.png"), "regenerate": "true"},
+                )
+                self.assertEqual(response.status_code, 500)
+                self.assertNotIn(b"upstream secret", response.data)
+            self.assertEqual(describe.call_count, 2)
+            self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("img2img_src*")))
+
     def test_generated_results_and_reference_are_private(self):
         self.sign_in()
         other = self.other_client()
@@ -270,7 +502,7 @@ class AppTests(unittest.TestCase):
         with (
             patch(
                 "app.routes.generation.generate_image_from_prompt",
-                side_effect=["text.png", "image.png"],
+                side_effect=[("text.png", "cloudflare_flux"), ("image.png", "cloudflare_flux")],
             ),
             patch("app.routes.generation.generate_prompt_from_image", return_value="example"),
             patch("app.routes.generation.groq_processor.is_available", return_value=False),
@@ -498,32 +730,82 @@ class AppTests(unittest.TestCase):
         self.assertIn(b"/generated/demo.png", response.data)
         self.assertIn(b"generated an image", response.data)
 
-    def test_ocr_fallback(self):
-        from app.services import ai_provider as ai
-
-        self.sign_in()
+    def post_ocr(self, payload, tasks="ocr"):
         stream = io.BytesIO()
         Image.new("RGB", (120, 60), "white").save(stream, "PNG")
         stream.seek(0)
+        data = {"tasks": tasks, "file": (stream, "test.png")}
+        if payload is not None:
+            data["local_ocr"] = json.dumps(payload)
+        return self.client.post("/analyze", data=data)
+
+    def test_local_ocr_preserves_private_boxes_and_history_without_ai(self):
+        self.sign_in()
+        other = self.other_client()
+        word = {"text": "Test", "box": [16, 15, 90, 42]}
+        scan = {
+            "size": [120, 60],
+            "elapsed_ms": 1536,
+            "lines": [{**word, "words": [word]}],
+            "retried": True,
+            "noisy": True,
+            "provider": "gemini",
+        }
         with (
-            patch.multiple(ai, AI_PROVIDER="auto", GROQ_AVAILABLE=True, GEMINI_AVAILABLE=True),
-            patch.object(ai, "get_groq_analysis", side_effect=TimeoutError) as primary,
-            patch.object(
-                ai,
-                "get_gemini_analysis",
-                return_value='{"detections":[{"text":"Test","box_2d":[100,200,500,800]}]}',
-            ) as secondary,
-            patch.object(cloudinary_helper, "upload_image", return_value=None),
+            patch("app.routes.analysis.analyze_with_provider") as provider,
+            patch("app.routes.analysis.get_imagga_tags") as tags,
+            patch.object(cloudinary_helper, "upload_image") as upload,
         ):
-            response = self.client.post(
-                "/analyze", data={"tasks": "ocr", "file": (stream, "test.png")}
-            )
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("[x_min, y_min", primary.call_args.args[1])
-        self.assertIn("[y_min, x_min", secondary.call_args.args[1])
+            response = self.post_ocr(scan, ["ocr", "metadata"])
+            provider.assert_not_called()
+            tags.assert_not_called()
+            upload.assert_not_called()
+        self.assertEqual(response.status_code, 200, response.data)
         ocr = response.json["results"]["ocr"]
-        self.assertEqual(ocr["provider"], "gemini")
+        self.assertEqual(ocr["provider"], "Tesseract.js")
         self.assertEqual(ocr["extracted_text"], "Test")
+        self.assertEqual(ocr["lines"], scan["lines"])
+        self.assertTrue(ocr["retried"])
+        self.assertEqual(ocr["time_taken"], 1.54)
+        self.assert_private_image(ocr["annotated_image_url"], other)
+        with closing(get_db_connection()) as conn:
+            row = conn.execute(
+                "SELECT predictions FROM upload_history WHERE filename=?",
+                (response.json["filename"],),
+            ).fetchone()
+            self.assertEqual(json.loads(row["predictions"])["ocr"], ocr)
+        path = Path(app.config["PROCESSED_FOLDER"]) / Path(ocr["annotated_image_url"]).name
+        with Image.open(path) as annotated:
+            self.assertEqual(annotated.size, (120, 60))
+            self.assertLess(annotated.getpixel((30, 14))[0], 205)
+            # The label sits above the line, leaving the original text unobscured.
+            self.assertLess(annotated.getpixel((17, 8))[0], 150)
+            self.assertGreater(annotated.getpixel((30, 28))[0], 235)
+
+    def test_empty_and_invalid_ocr_never_activate_ai(self):
+        self.sign_in()
+        scan = {"size": [120, 60], "lines": [], "elapsed_ms": 500}
+        line = {"text": "hi", "box": [1, 2, 6, 8], "words": []}
+        with (
+            patch("app.routes.analysis.analyze_with_provider") as provider,
+            patch.object(cloudinary_helper, "upload_image") as upload,
+        ):
+            for payload in [
+                None,
+                [],
+                {},
+                {**scan, "size": [60, 120]},
+                {**scan, "lines": [1]},
+                {**scan, "lines": [{**line, "box": [0, 0, 900, 100]}]},
+                {**scan, "lines": [{**line, "words": [{"text": "hi", "box": [-1, 0, 2, 3]}]}]},
+            ]:
+                self.assertEqual(self.post_ocr(payload).status_code, 400)
+            result = self.post_ocr(scan)
+            provider.assert_not_called()
+            upload.assert_not_called()
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json["results"]["ocr"]["detection_count"], 0)
+        self.assertNotIn("annotated_image_url", result.json["results"]["ocr"])
 
     def _request_otp(self):
         with patch.object(mail, "send") as send:

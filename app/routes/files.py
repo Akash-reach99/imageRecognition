@@ -14,7 +14,13 @@ def restrict_static():
     if request.endpoint == "static":
         name = request.view_args["filename"]
         parts = name.split("/")
-        public_images = {"lake.svg", "showcase/alpine-drive.jpg", "showcase/tool-scenes.jpg"}
+        public_images = {
+            "lake.svg",
+            "showcase/alpine-drive.jpg",
+            "showcase/tool-scenes.jpg",
+            "showcase/alpine-cutout.png",
+            "showcase/assignment.png",
+        }
         if name not in public_images and (
             parts[0] not in {"css", "js", "vendor"}
             or any(part in {"", ".", ".."} or part.endswith((" ", ".")) for part in parts)

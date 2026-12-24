@@ -1,11 +1,12 @@
+import hashlib
 import json
-import os
 import uuid
+from contextlib import closing
+from pathlib import Path
 
 from flask import jsonify, request, session
 from flask_login import current_user, login_required
 from PIL import Image
-from werkzeug.utils import secure_filename
 
 from app import app
 from app.history_db import get_db_connection
@@ -13,13 +14,17 @@ from app.images import valid_upload
 from app.services import cloudinary_helper, gemini_processor, groq_processor
 from app.services.ai_provider import generate_prompt_from_image, get_ai_text_prompt
 from app.services.media import save_cloud_link
-from app.services.stability_processor import generate_image_from_prompt
+from app.services.stability_processor import (
+    IMAGE_PROVIDERS,
+    GenerationError,
+    generate_image_from_prompt,
+)
 
 STYLE_PRESETS = {
-    "cinematic": ", cinematic lighting, shallow depth of field, 8k, masterpiece, highly detailed, dramatic atmosphere, wide angle",
-    "anime": ", anime style, studio ghibli, vibrant colors, detailed line art, cel shaded, trending on artstation",
-    "photorealistic": ", 8k, raw photo, highly detailed, ultra-realistic, professional photography, sharp focus, f/1.8",
-    "digital-art": ", digital art, concept art, trending on artstation, highly detailed, smooth, vibrant, illustration",
+    "cinematic": ", cinematic lighting, shallow depth of field, dramatic atmosphere, wide angle",
+    "anime": ", anime style, vibrant colors, detailed line art, cel shaded",
+    "photorealistic": ", raw photo, highly detailed, ultra-realistic, professional photography, sharp focus, f/1.8",
+    "digital-art": ", digital art, concept art, highly detailed, smooth, vibrant, illustration",
     "oil-painting": ", oil painting, textured canvas, heavy brush strokes, classical art style, impressionist",
     "cyberpunk": ", cyberpunk, neon lights, futuristic, sci-fi, dark atmosphere, highly detailed, synthwave",
     "low-poly": ", low poly, isometric, blender render, 3d, minimalistic, flat shading, pastel colors",
@@ -27,332 +32,195 @@ STYLE_PRESETS = {
 }
 
 
-@app.route("/generate-image", methods=["POST"])
+FORMATS = {"square": (1024, 1024), "portrait": (768, 1024), "landscape": (1024, 768)}
+
+
+def _tags(prompt, style, reference, image_path):
+    # Fast local keywords by default. Extra image analysis requires an explicit choice.
+    tags = []
+    if request.form.get("ai_tags") == "on":
+        try:
+            if groq_processor.is_available():
+                tags = groq_processor.generate_image_tags(str(image_path), num_tags=8)
+            if not tags:
+                tags = gemini_processor.generate_image_tags(str(image_path), num_tags=8)
+        except Exception:
+            app.logger.warning("Tagging unavailable, using prompt keywords")
+    if not tags:
+        tags = [w for w in prompt.lower().split() if len(w) > 3 and w.isalpha()][:5]
+    result = {tag.strip().lower() for tag in tags if isinstance(tag, str) and tag.strip()}
+    result.add("ai generated")
+    if reference:
+        result.add("image to image")
+    if style != "none":
+        result.add(style.replace("-", " "))
+    return result
+
+
+def _reference_prompt(path, style):
+    # Keep only one recent description and never reuse it for another photo with the same name.
+    with path.open("rb") as source:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: source.read(65536), b""):
+            digest.update(chunk)
+    identity = f"{current_user.id}:{style}:{digest.hexdigest()}"
+    last = session.get("last_reference", {})
+    if last.get("id") == identity and request.form.get("regenerate") == "true":
+        return last["prompt"]
+    prompt = generate_prompt_from_image(str(path), prompt_type="recreate", target_style=style)
+    if not prompt or prompt.startswith("Error"):
+        raise GenerationError("Could not describe this photo. Try another photo or use text.", 503)
+    if len(prompt.encode()) <= 1300:
+        session["last_reference"] = {"id": identity, "prompt": prompt}
+    return prompt.strip()
+
+
+def _record(
+    filename, prompt, full_prompt, style, custom_name, provider, shape, reference_url, fallback
+):
+    path = Path(app.config["GENERATED_FOLDER"]) / filename
+    with Image.open(path) as img:
+        metadata = dict(
+            format=img.format,
+            mode=img.mode,
+            width=img.width,
+            height=img.height,
+            size_bytes=path.stat().st_size,
+        )
+    caption = custom_name or ("Photo variation" if reference_url else "Generated image")
+    predictions = {
+        "source": "generation-img2img" if reference_url else "generation-txt2img",
+        "prompt": prompt,
+        "style_used": style,
+        "full_prompt": full_prompt,
+        "custom_name": custom_name,
+        "model_provider": provider,
+        "fallback_used": fallback,
+        "aspect": shape,
+        "gemini": {"caption": caption},
+        "metadata": metadata,
+    }
+    if reference_url:
+        predictions["init_image_url"] = reference_url
+    tags = _tags(prompt, style, reference_url, path)
+    cloud_url = cloudinary_helper.upload_image(str(path), folder="generated")
+    with closing(get_db_connection()) as conn, conn:
+        cursor = conn.execute(
+            "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)",
+            (current_user.id, filename, json.dumps(predictions)),
+        )
+        image_id = cursor.lastrowid
+        save_cloud_link(cursor, image_id, cloud_url)
+        rows = [(image_id, t, "AI-Generated", 0.9) for t in tags]
+        if custom_name:
+            rows.append((image_id, custom_name.lower(), "Custom", 1.0))
+        conn.executemany(
+            "INSERT INTO image_tags (image_id,tag_name,source,confidence) VALUES (?,?,?,?)", rows
+        )
+    return {
+        "history_id": image_id,
+        "metadata": metadata,
+        "model_provider": provider,
+        "fallback_used": fallback,
+    }
+
+
+def _generate(reference=None):
+    prompt = request.form.get("prompt", "").strip()
+    style = request.form.get("style", "none")
+    shape = request.form.get("aspect", "square")
+    provider = request.form.get("model_provider", "auto")
+    custom_name = request.form.get("custom_name", "").strip()
+    if reference is None and not 1 <= len(prompt) <= 1200:
+        return jsonify(error="Enter a prompt of up to 1,200 characters."), 400
+    if provider not in IMAGE_PROVIDERS:
+        return jsonify(error="Choose a supported model."), 400
+    if (
+        shape not in FORMATS
+        or (style != "none" and style not in STYLE_PRESETS)
+        or len(custom_name) > 100
+    ):
+        return jsonify(error="Check the size, style and image name."), 400
+    width, height = FORMATS[shape]
+    ref_path = None
+    ref_url = None
+    saved = False
+    try:
+        if reference is not None:
+            extension = Path(reference.filename).suffix.lower()
+            ref_path = (
+                Path(app.config["UPLOAD_FOLDER"]) / f"img2img_src_{uuid.uuid4().hex}{extension}"
+            )
+            reference.save(ref_path)
+            ref_url = f"/uploads/{ref_path.name}"
+            prompt = _reference_prompt(ref_path, style)
+        full_prompt = prompt + STYLE_PRESETS.get(style, "")
+        filename, used_provider = generate_image_from_prompt(
+            full_prompt,
+            app.config["GENERATED_FOLDER"],
+            params={"width": width, "height": height},
+            style=style,
+            model_provider=provider,
+        )
+        info = _record(
+            filename,
+            prompt,
+            full_prompt,
+            style,
+            custom_name,
+            used_provider,
+            shape,
+            ref_url,
+            fallback=provider == "auto" and used_provider == "pollinations_flux",
+        )
+        saved = True
+        url = f"/generated/{filename}"
+        if ref_url:
+            return jsonify(**info, original_image_url=ref_url, generated_image_url=url)
+        return jsonify(**info, image_url=url)
+    except GenerationError as exc:
+        return jsonify(error=str(exc)), exc.status
+    except Exception as exc:
+        app.logger.error("Image generation failed (%s)", type(exc).__name__)
+        return jsonify(
+            error="Could not finish and save the image. Check history before retrying."
+        ), 500
+    finally:
+        if ref_path and not saved:
+            ref_path.unlink(missing_ok=True)
+
+
+@app.post("/generate-image")
 @login_required
 def generate_image_api():
-    base_prompt = request.form.get("prompt")
-    style = request.form.get("style", "none")  # Get the style from the form
-    custom_name = request.form.get("custom_name", "").strip()  # Custom name from user
-    model_provider = request.form.get("model_provider", "auto")  # Model provider selection
-
-    if not base_prompt:
-        return jsonify({"error": "Prompt is missing."}), 400
-
-    try:
-        # 1. Append Style Modifiers
-        modifier = STYLE_PRESETS.get(style, "")
-        final_prompt = f"{base_prompt}{modifier}"
-
-        # 2. Generate Image with the modified prompt (pass model_provider)
-        filename = generate_image_from_prompt(
-            final_prompt, app.config["GENERATED_FOLDER"], style=style, model_provider=model_provider
-        )
-
-        # --- Upload generated image to Cloudinary (if enabled) ---
-        gen_local_path = os.path.join(app.config["GENERATED_FOLDER"], filename)
-        cloudinary_gen_url = cloudinary_helper.upload_image(gen_local_path, folder="generated")
-        gen_display_url = f"/generated/{filename}"
-
-        # 3. Generate AI Tags for the image using Groq (with Gemini fallback)
-        image_path = gen_local_path
-        ai_tags = []
-
-        # Try Groq first
-        if groq_processor.is_available():
-            ai_tags = groq_processor.generate_image_tags(image_path, num_tags=8)
-
-        # Fallback to Gemini if Groq failed or returned empty
-        if not ai_tags:
-            ai_tags = gemini_processor.generate_image_tags(image_path, num_tags=8)
-
-        # Extract keywords from prompt as backup tags
-        if not ai_tags:
-            # Simple keyword extraction from prompt
-            words = base_prompt.lower().split()
-            ai_tags = [w for w in words if len(w) > 3 and w.isalpha()][:5]
-
-        # Add style as a tag
-        if style and style != "none":
-            ai_tags.append(style.replace("-", " "))
-
-        # Add "ai generated" tag for searchability
-        ai_tags.append("ai generated")
-
-        # Extract metadata from generated image
-        generated_meta = {}
-        try:
-            with Image.open(image_path) as img:
-                generated_meta = {
-                    "format": img.format,
-                    "mode": img.mode,
-                    "width": img.width,
-                    "height": img.height,
-                    "size_bytes": os.path.getsize(image_path),
-                }
-        except Exception as e:
-            print(f"[ERROR] Error getting generated image metadata: {e}")
-
-        # 4. Prepare data for History DB
-        caption = custom_name if custom_name else f"AI Generated Image ({style} style)"
-        predictions_data = {
-            "source": "generation-txt2img",
-            "prompt": base_prompt,  # Store original prompt (what user typed)
-            "style_used": style,  # Store the style key
-            "full_prompt": final_prompt,  # Store actual prompt used
-            "custom_name": custom_name,  # Store user's custom name
-            "gemini": {"caption": caption},
-            "metadata": generated_meta,  # Save metadata
-        }
-
-        # 5. Save to Database (history + tags)
-        conn = get_db_connection()
-        if conn:
-            try:
-                cursor = conn.cursor()
-                cursor.execute(
-                    "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)",
-                    (current_user.id, filename, json.dumps(predictions_data)),
-                )
-                image_id = cursor.lastrowid
-                save_cloud_link(cursor, image_id, cloudinary_gen_url)
-
-                # Save AI-generated tags
-                for tag in ai_tags:
-                    tag_clean = tag.strip().lower()
-                    if tag_clean:
-                        cursor.execute(
-                            "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
-                            (image_id, tag_clean, "AI-Generated", 0.9),
-                        )
-
-                # Save custom name as a tag too (for searchability)
-                if custom_name:
-                    cursor.execute(
-                        "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
-                        (image_id, custom_name.lower(), "Custom", 1.0),
-                    )
-
-                conn.commit()
-                print(
-                    f"[INFO] Saved generated image with {len(ai_tags)} tags + custom name: {custom_name}"
-                )
-            except Exception as e:
-                print(f"[ERROR] Failed to save generated image to history: {e}")
-                conn.rollback()
-                return jsonify(error="Could not save image history."), 500
-            finally:
-                conn.close()
-
-        return jsonify({"image_url": gen_display_url})
-
-    except Exception as e:
-        print(f"[ERROR] Image generation failed: {e}")
-        return jsonify({"error": str(e)}), 500
+    return _generate()
 
 
-@app.route("/generate-prompt-idea", methods=["POST"])
-@login_required
-def generate_prompt_idea():
-    data = request.get_json()
-    idea = data.get("idea")
-    if not idea:
-        return jsonify({"error": "No idea provided"}), 400
-    try:
-        prompt_template = (
-            "Act as a technical prompt generator for Stable Diffusion XL. "
-            "Translate the concept '{idea}' into a prompt. "
-            "CRITICAL FOR TEXT RENDERING: If the user requests text, names, or words to appear ON or IN the image (e.g., 'with NAME written on it', 'label saying X', 'cup with NAME'), "
-            "use NATURAL LANGUAGE format WITHOUT weights. "
-            'Format: text "EXACT_TEXT" on SURFACE, [subject description], [context], [style], [lighting], [quality keywords]. '
-            "Example for 'coffee cup with Jack written on it': text \"Jack\" on cup side, white coffee mug on wooden table, close-up, photorealistic, warm lighting, highly detailed, sharp focus, 8k, masterpiece. "
-            "DO NOT use parentheses or weights like (keyword:1.2) when text is requested - they confuse the AI and appear as literal text in the image. "
-            "If NO text is requested, then use weighted syntax: '(Main Subject:1.3), (Action), (Context), (Art Style:1.2), (Lighting), (Camera/View), (Quality tags)'. "
-            "Include quality keywords: highly detailed, sharp focus, professional quality, 8k, masterpiece, best quality. "
-            "CRITICAL: No filler words like 'A picture of'. Output ONLY the prompt."
-        )
-
-        formatted_prompt = prompt_template.format(idea=idea)
-        generated_prompt = get_ai_text_prompt(formatted_prompt)
-        if generated_prompt.startswith("Error:"):
-            raise Exception(generated_prompt)
-        return jsonify({"prompt": generated_prompt.strip()})
-    # ... inside the try/except block ...
-    except Exception as e:
-        print(f"[ERROR] Prompt idea generation failed: {e}")
-        # REPLACE THIS LINE:
-        # return jsonify({'error': 'Failed to generate prompt idea.'}), 500
-        # WITH THIS LINE:
-        return jsonify({"error": f"Prompt Gen Failed: {str(e)}"}), 500
-
-
-@app.route("/generate-image-from-image", methods=["POST"])
+@app.post("/generate-image-from-image")
 @login_required
 def generate_image_from_image_api():
-    # 1. Validation
-    if "init_image" not in request.files:
-        return jsonify({"error": "No image uploaded"}), 400
-
-    file = request.files["init_image"]
-    if not valid_upload(file):
+    file = request.files.get("init_image")
+    if not file or not valid_upload(file):
         return jsonify(error="Choose a valid JPEG, PNG, WebP or GIF image."), 400
-    style = request.form.get("style", "none")
-    custom_name = request.form.get("custom_name", "").strip()  # Custom name from user
-    model_provider = request.form.get("model_provider", "auto")  # Model provider selection
+    return _generate(file)
 
-    if file.filename == "":
-        return jsonify({"error": "No image selected"}), 400
 
+@app.post("/generate-prompt-idea")
+@login_required
+def generate_prompt_idea():
+    data = request.get_json(silent=True)
+    idea = data.get("idea") if isinstance(data, dict) else None
+    if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 1200:
+        return jsonify(error="Enter a short idea first."), 400
     try:
-        # 2. Save uploaded image
-        # We save this PERMANENTLY (or at least don't delete immediately)
-        # so it can be displayed in the frontend as "Original".
-        filename = secure_filename(file.filename)
-        # Use a unique name to prevent overwrites, but keep extension
-        unique_name = f"img2img_src_{uuid.uuid4()}_{filename}"
-        save_path = os.path.join(app.config["UPLOAD_FOLDER"], unique_name)
-        file.save(save_path)
-
-        # URL for the frontend to display the original
-        original_image_url = f"/uploads/{unique_name}"
-
-        # --- PROMPT CACHING LOGIC ---
-        # We use the filename as a key to know if we're working on the same image
-        # If the user uploads a NEW image, the filename changes, so we regenerate.
-
-        # Check if we have a cached prompt for this specific image and style
-        cache_key = f"prompt_cache_{filename}_{style}"
-        cached_prompt = session.get(cache_key)
-
-        if cached_prompt and request.form.get("regenerate") == "true":
-            # If "regenerate" flag is sent AND we have a cache, use it!
-            print(f"[INFO] Using CACHED prompt for {filename} ({style})")
-            base_prompt = cached_prompt
-        else:
-            # 3. Use Gemini to create a Style-Aware Prompt (Fresh Generation)
-            print(f"[INFO] Asking AI to describe {filename} in '{style}' style...")
-
-            # Pass the 'style' to Gemini so it avoids conflicting terms (like 'photorealistic' vs 'low-poly')
-            base_prompt = generate_prompt_from_image(
-                save_path, prompt_type="recreate", target_style=style
-            )
-
-            if base_prompt.startswith("Error"):
-                raise Exception(f"AI request failed: {base_prompt}")
-
-            # Store in session for next time
-            session[cache_key] = base_prompt
-            print(f"[INFO] Coded prompt into session: {cache_key}")
-
-        # 4. Append Style Modifiers (Double enforcement)
-        # We still add the preset keywords to ensure the generator gets the specific tech specs (e.g., 'unreal engine', '8k')
-        modifier = STYLE_PRESETS.get(style, "")
-        final_prompt = f"{base_prompt}{modifier}"
-
-        print(f"[INFO] Final Prompt: {final_prompt}")
-
-        # 5. GENERATE (pass model_provider)
-        generated_filename = generate_image_from_prompt(
-            final_prompt, app.config["GENERATED_FOLDER"], style=style, model_provider=model_provider
+        prompt = get_ai_text_prompt(
+            "Rewrite this idea as one concise natural-language prompt for an image generator. "
+            "Preserve the subject, requested style and any exact quoted text. Add composition, "
+            "lighting and color details. Avoid weights and generic quality tags. "
+            "Return only the prompt in under 100 words. Idea: " + idea.strip()
         )
-
-        # --- Upload generated image to Cloudinary (if enabled) ---
-        gen_local_path = os.path.join(app.config["GENERATED_FOLDER"], generated_filename)
-        cloudinary_gen_url = cloudinary_helper.upload_image(gen_local_path, folder="generated")
-        gen_display_url = f"/generated/{generated_filename}"
-
-        # 6. Generate AI Tags for the image using Groq (with Gemini fallback)
-        image_path = gen_local_path
-        ai_tags = []
-
-        # Try Groq first
-        if groq_processor.is_available():
-            ai_tags = groq_processor.generate_image_tags(image_path, num_tags=8)
-
-        # Fallback to Gemini if Groq failed or returned empty
-        if not ai_tags:
-            ai_tags = gemini_processor.generate_image_tags(image_path, num_tags=8)
-
-        # Fallback: Extract keywords from prompt
-        if not ai_tags:
-            words = base_prompt.lower().split()
-            ai_tags = [w for w in words if len(w) > 3 and w.isalpha()][:5]
-
-        # Add style and "ai generated" tags
-        if style and style != "none":
-            ai_tags.append(style.replace("-", " "))
-        ai_tags.append("ai generated")
-        ai_tags.append("image to image")
-
-        # Extract metadata from generated image
-        generated_meta = {}
-        try:
-            with Image.open(image_path) as img:
-                generated_meta = {
-                    "format": img.format,
-                    "mode": img.mode,
-                    "width": img.width,
-                    "height": img.height,
-                    "size_bytes": os.path.getsize(image_path),
-                }
-        except Exception as e:
-            print(f"[ERROR] Error getting generated img2img metadata: {e}")
-
-        # 7. Save to History DB
-        caption = custom_name if custom_name else f"AI Image Recreation ({style} style)"
-        predictions_data = {
-            "source": "generation-img2img",
-            "prompt": base_prompt,
-            "style_used": style,
-            "full_prompt": final_prompt,
-            "custom_name": custom_name,
-            "init_image_url": original_image_url,
-            "gemini": {"caption": caption},
-            "metadata": generated_meta,
-        }
-
-        conn = get_db_connection()
-        if conn:
-            try:
-                cursor = conn.cursor()
-                cursor.execute(
-                    "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)",
-                    (current_user.id, generated_filename, json.dumps(predictions_data)),
-                )
-                image_id = cursor.lastrowid
-                save_cloud_link(cursor, image_id, cloudinary_gen_url)
-
-                # Save AI-generated tags
-                for tag in ai_tags:
-                    tag_clean = tag.strip().lower()
-                    if tag_clean:
-                        cursor.execute(
-                            "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
-                            (image_id, tag_clean, "AI-Generated", 0.9),
-                        )
-
-                # Save custom name as a tag too (for searchability)
-                if custom_name:
-                    cursor.execute(
-                        "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
-                        (image_id, custom_name.lower(), "Custom", 1.0),
-                    )
-
-                conn.commit()
-                print(f"[INFO] Saved img2img with {len(ai_tags)} tags + custom name: {custom_name}")
-            except Exception as e:
-                print(f"[ERROR] Failed to save to history: {e}")
-                conn.rollback()
-                return jsonify(error="Could not save image history."), 500
-            finally:
-                conn.close()
-
-        # REMOVED: os.remove(save_path)
-        # We do NOT delete the file so the user can see "Original vs Generated" in the UI.
-
-        return jsonify(
-            {"original_image_url": original_image_url, "generated_image_url": gen_display_url}
-        )
-
-    except Exception as e:
-        print(f"[ERROR] Recreation failed: {e}")
-        return jsonify({"error": str(e)}), 500
+        if prompt and prompt.strip() and not prompt.startswith("Error:"):
+            return jsonify(prompt=prompt.strip()[:1200])
+    except Exception:
+        app.logger.warning("Prompt helper unavailable")
+    return jsonify(error="Could not improve your prompt. You can still use the original."), 503

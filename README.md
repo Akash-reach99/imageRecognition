@@ -1,6 +1,6 @@
 # AI Image Suite
 
-A Flask workspace for analyzing, generating, and editing images. Extract color palettes and camera metadata, run YOLO detection and segmentation, ask questions about an image, and export a PDF from history.
+A Flask workspace for analyzing, generating, and editing images. Crop and resize photos in the browser, remove or replace backgrounds, and export PNGs. Extract colors and camera metadata, run YOLO detection and segmentation, ask questions about an image, and export a PDF from history.
 
 **[Setup](#quick-start) · [Integrations](#choose-integrations) · [Development guide](docs/development.md) · [Model weights](weights/README.md)**
 
@@ -13,10 +13,20 @@ The homepage includes a sample photo with illustrative detection labels. Switch 
 | Tool | Result |
 | --- | --- |
 | Image analyzer | Find objects, extract text, inspect metadata and ask follow-up questions about a photo. |
-| Color palette | Extract ten colors and copy their hex codes. |
-| Image generator | Turn a text prompt or reference photo into a new image. |
-| Background removal | Isolate a subject and save a transparent PNG. |
+| Color palette | Pick colors on your device, export HEX, RGB or HSL values, or request a second palette from the server. |
+| Image generator | Generate from text or a reference, choose a style and shape, then add a caption or filter locally. |
+| Photo editor | Crop, resize, remove or replace the background, and download a PNG. |
 | History and storage | Search by tag, download PDF reports and manage saved images. |
+
+Open **Tools** on mobile or press **Ctrl+K** on desktop. Search by task in English or Hinglish. Try **bg hatao**, **text nikalo** or **rang**. The [tool guide](docs/tool-experience.md) explains photo reuse, on-device previews and which actions upload images.
+
+### Try the text scanner
+
+Open **Analyze → Read text → Try sample** and run a scan. Select a line to find it in the photo, switch to word boxes for a closer look, or crop and rescan a difficult heading. Correct the draft before copying it or exporting a text file.
+
+![A sample assignment with three labeled boxes and the selected due date highlighted in the photo and transcript](docs/images/read-text.png)
+
+English recognition runs in your browser. The app saves the photo, text and boxes in your history. Scans that include OCR skip automatic Cloudinary uploads. If you select additional AI tasks, their providers can still receive the image.
 
 ## Quick start
 
@@ -60,8 +70,9 @@ Open [localhost:5000](http://localhost:5000). Register and verify your email, th
 | --- | --- |
 | Captions and questions | In `auto` mode, Groq Qwen 3.8 27B receives requests first. If unavailable or unsuccessful, Gemini 3.5 Flash-Lite receives the image or prompt. Set `AI_PROVIDER` to `groq` or `gemini` to use only one provider. |
 | Image tags | Imagga key and secret |
-| Image generation | Hugging Face or Pollinations |
+| Image generation | Auto uses Cloudflare FLUX, then Pollinations FLUX if unavailable. You can also select either provider, Pollinations Z-Image Turbo, or Hugging Face directly. |
 | Cloud storage | Set all three Cloudinary values to enable automatic uploads |
+| Read text | Tesseract.js reads English in the browser. There is no API key or AI fallback for OCR. |
 | Local processing | Palette, metadata, and local YOLO inference work without an AI API key |
 
 ## Storage and privacy

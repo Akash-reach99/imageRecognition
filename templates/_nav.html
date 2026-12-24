@@ -16,7 +16,7 @@
         </a>
         <div id="suite-links" class="suite-links">
             {% if current_user.is_authenticated %}
-                {{ link('dashboard','Overview') }}{{ link('analyzer','Analyze') }}{{ link('palette_generator','Palette') }}
+                {{ link('dashboard','Home') }}{{ link('analyzer','Analyze') }}{{ link('palette_generator','Palette') }}
                 {{ link('generate','Generate') }}{{ link('edit','Edit') }}{{ link('history','History') }}
                 {{ link('storage','Storage') }}{% if current_user.is_admin %}{{ link('admin_panel','Admin') }}{% endif %}
             {% else %}
@@ -26,6 +26,9 @@
             {% endif %}
         </div>
         <div class="suite-actions">
+            {% if current_user.is_authenticated %}
+            <button type="button" class="tool-search-button" data-find-tools aria-label="Find a tool" title="Find a tool (Ctrl+K)" aria-haspopup="dialog"><i class="fa-solid fa-magnifying-glass"></i> <kbd>Ctrl K</kbd></button>
+            {% endif %}
             <label class="theme-button" title="Dark mode">
                 <input type="checkbox" id="theme-switcher" aria-label="Dark mode">
                 <i class="fa-solid fa-moon" aria-hidden="true"></i>
@@ -40,3 +43,7 @@
         </div>
     </div>
 </nav>
+
+{% if current_user.is_authenticated %}
+{% include '_tool_finder.html' %}
+{% endif %}
