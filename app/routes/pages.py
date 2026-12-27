@@ -22,8 +22,8 @@ def about():
 def _recent_images():
     with closing(get_db_connection()) as conn:
         rows = conn.execute(
-            "SELECT id, filename, upload_timestamp, predictions FROM upload_history "
-            "WHERE user_id = ? ORDER BY id DESC LIMIT 4",
+            "SELECT id, filename, CAST(upload_timestamp AS TEXT) AS upload_timestamp, predictions "
+            "FROM upload_history WHERE user_id = ? ORDER BY id DESC LIMIT 4",
             (current_user.id,),
         ).fetchall()
     return [

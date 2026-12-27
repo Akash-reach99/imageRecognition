@@ -24,9 +24,8 @@ def history():
             # --- Check for special search term ---
             if search_query.lower() == "ai generated":
                 base_query = "SELECT h.id, h.filename, h.predictions, h.upload_timestamp FROM upload_history h"
-                base_query += (
-                    ' WHERE h.user_id = ? AND h.predictions LIKE \'%"source": "generation%\' '
-                )
+                base_query += " WHERE h.user_id = ? AND h.predictions LIKE ?"
+                params.append('%"source": "generation%')
                 base_query += " ORDER BY h.upload_timestamp DESC"
 
             # --- Existing tag search logic ---
@@ -57,7 +56,7 @@ def history():
                     record["predictions_json"] = {"error": "Could not parse prediction data."}
                     record["predictions_str"] = json.dumps({"error": "Could not parse."})
                 ts_str = record.get("upload_timestamp")
-                if ts_str:
+                if isinstance(ts_str, str) and ts_str:
                     record["upload_timestamp"] = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
 
                 tag_cursor = conn.execute(
@@ -99,7 +98,7 @@ def history_detail(record_id):
 
         # Parse timestamp
         ts_str = record.get("upload_timestamp")
-        if ts_str:
+        if isinstance(ts_str, str) and ts_str:
             record["upload_timestamp"] = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
 
         # Fetch tags

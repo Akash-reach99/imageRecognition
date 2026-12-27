@@ -89,8 +89,8 @@ def _owns_related(conn, kind, name):
         return True
     url = f"/{kind}/{name}"
     rows = conn.execute(
-        "SELECT predictions FROM upload_history WHERE user_id=? AND instr(predictions,?)>0",
-        (current_user.id, name),
+        "SELECT predictions FROM upload_history WHERE user_id=? AND predictions LIKE ?",
+        (current_user.id, "%" + name + "%"),
     )
     for row in rows:
         try:

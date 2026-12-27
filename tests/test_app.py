@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
+os.environ.pop("IMAGE_SUITE_DATABASE_URL", None)
 os.environ.update(DATABASE_URL="sqlite://", SECRET_KEY="test-only", CLOUDINARY_CLOUD_NAME="example")
 import re
 

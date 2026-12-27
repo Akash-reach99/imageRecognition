@@ -165,6 +165,7 @@ def preview():
 
 
 def _preview(tmp):
+    os.environ.pop("IMAGE_SUITE_DATABASE_URL", None)
     database_url = "sqlite:///" + (Path(tmp) / "accounts.db").as_posix()
     os.environ.update(
         DATABASE_URL=database_url,

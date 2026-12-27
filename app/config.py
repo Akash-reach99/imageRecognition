@@ -4,21 +4,52 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parents[1]
-load_dotenv(ROOT / ".env")
+cloud_url = os.getenv("IMAGE_SUITE_DATABASE_URL")
+if cloud_url is None:
+    load_dotenv(ROOT / ".env")
+else:
+    # A hosted process must never inherit local credentials or silently fall back to SQLite.
+    os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+    url = make_url(cloud_url)
+    if (
+        url.get_backend_name() != "postgresql"
+        or (url.username or "").split(".")[0] != "image_suite_app"
+        or not url.host
+        or url.query.get("sslmode") != "verify-full"
+    ):
+        raise RuntimeError("Cloud mode requires the app role and a verified PostgreSQL TLS URL.")
+    if len(os.getenv("SECRET_KEY", "")) < 32:
+        raise RuntimeError("Set a separate cloud SECRET_KEY of at least 32 characters.")
+
+media_root = ROOT / "instance/media"
+if cloud_url:
+    media_root = Path(os.getenv("IMAGE_SUITE_MEDIA_DIR", ROOT / "instance/cloud-media"))
 
 
 class Config:
     SECRET_KEY = os.environ["SECRET_KEY"]
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_SAMESITE = "Lax"
-    SQLALCHEMY_DATABASE_URI = os.environ["DATABASE_URL"]
+    SQLALCHEMY_DATABASE_URI = cloud_url or os.environ["DATABASE_URL"]
+    CLOUD_DATABASE = bool(cloud_url)
+    if CLOUD_DATABASE:
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            "poolclass": NullPool,
+            "connect_args": {"connect_timeout": 10},
+            "hide_parameters": True,
+        }
+        SESSION_COOKIE_NAME = "image_suite_cloud"
+        REMEMBER_COOKIE_NAME = "image_suite_cloud_remember"
+        SESSION_COOKIE_SECURE = REMEMBER_COOKIE_SECURE = True
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DB_PATH = str(ROOT / "analysis_history.db")
-    UPLOAD_FOLDER = str(ROOT / "instance/media/uploads")
-    PROCESSED_FOLDER = str(ROOT / "instance/media/processed")
-    GENERATED_FOLDER = str(ROOT / "instance/media/generated")
+    UPLOAD_FOLDER = str(media_root / "uploads")
+    PROCESSED_FOLDER = str(media_root / "processed")
+    GENERATED_FOLDER = str(media_root / "generated")
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_UPLOAD_MB", "32")) * 1024 * 1024
     MAIL_SERVER = os.getenv("MAIL_SERVER", "smtp.gmail.com")

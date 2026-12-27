@@ -2,6 +2,10 @@
 
 ## Current handoff
 
+**Hosting step 1 complete.** A free Supabase PostgreSQL project has six private tables with RLS and a restricted Flask role. No local records migrated. Verified TLS, synthetic password and OTP checks, history, tags, links and rollback with `python -m scripts.check_supabase --test-write`. All tables empty after the test. Security advisor clean, lint and 58 tests passed.
+
+Next, plan persistent private media with Cloudinary, then model hosting within the zero-cost budget. Web deployment is pending. Keep local data separate and confirm before transferring any of it.
+
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 
 Agreed workflow for future improvements: implement one change, test it, update this memory, review the diff for private or unrelated files, commit the verified work with a descriptive message, push to the existing GitHub repository and verify the remote commit. Report any pending steps. Avoid empty commits or splitting work just to increase activity.
@@ -14,14 +18,14 @@ Agreed workflow for future improvements: implement one change, test it, update t
 
 ## File map and decisions
 
-- Startup in `app.py` and `app/dev_server.py`. Settings in `app/config.py`. Accounts in PostgreSQL, history in SQLite, private media under `instance/`. Coordinate any shared database changes separately.
+- Startup in `app.py` and `app/dev_server.py`. Local accounts in PostgreSQL, history in SQLite, media under `instance/`. Hosted mode uses `IMAGE_SUITE_DATABASE_URL` for accounts and history. See `app/config.py`, `app/history_db.py`, `supabase/migrations/` and [setup](supabase.md). The checker alone reads `.env.supabase`. Photos are separate.
 - Feature handlers in `app/routes/`, providers in `app/services/`. UI in `templates/`, `static/js/` and `static/css/`. Shared navigation uses `_nav.html`, `_tool_finder.html` and `workspace.js`.
 - Analyzer uses `analysis.py`, `analyzer.js`, `local-ocr.js`, `ocr-layout.js` and `local_ocr.py`. Browser English OCR, selectable labeled boxes, uncertain fragments, edits and export. App saves scans. AI OCR archived and disabled by user choice. Keep AI correction design-only unless requested. Object boxes use YOLO in `vision.py`.
 - Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations with manual selection available. Captions use Groq then Gemini in auto mode. Editor supports crop, resize and backgrounds. Palette supports local sampling and export.
 
 ## Suggested backlog in priority order
 
-1. Security and API health. Review credential rotation and database/firewall access. Metadata checks do not establish remaining credits or inference access.
+1. Local security follow-up deferred after Phase 1.3 read-only review. Consider a dedicated local database role, loopback binding, firewall scope, maintenance updates and credential rotation separately. Preserve data, shared password and phone access.
 2. Performance. Benchmark OCR worker reuse and poster passes, compare fast and accurate YOLO, review unused weights before removal, defer libraries, compress samples and evaluate parallel tasks.
 3. Simplify results. Merge duplicate tags, label AI estimates, consolidate editing and filters, move expensive bulk actions into advanced options.
 4. Mobile UI. Compact dashboard, pinned tools, collapsible results, accessible Generate button, loading/cancel, undo, OCR search/zoom, history selection and consistent icons.

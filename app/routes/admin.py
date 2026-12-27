@@ -18,14 +18,16 @@ def admin_panel():
     # Fetch all users for the admin to see
     all_users = User.query.order_by(User.created_at.desc()).all()
 
-    # Fetch stats from the SQLite DB
+    # Fetch stats from the active history database.
     conn = get_db_connection()
     total_analyses = 0
     recent_activity = []
 
     if conn:
         try:
-            total_analyses = conn.execute("SELECT COUNT(id) FROM upload_history").fetchone()[0]
+            total_analyses = conn.execute(
+                "SELECT COUNT(id) AS total FROM upload_history"
+            ).fetchone()["total"]
 
             # Fetch last 5 analyses for activity feed
             recent_rows = conn.execute("""

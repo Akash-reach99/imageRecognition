@@ -1,5 +1,4 @@
 import hashlib
-import json
 import uuid
 from contextlib import closing
 from pathlib import Path
@@ -9,7 +8,7 @@ from flask_login import current_user, login_required
 from PIL import Image
 
 from app import app
-from app.history_db import get_db_connection
+from app.history_db import get_db_connection, insert_history
 from app.images import valid_upload
 from app.services import cloudinary_helper, gemini_processor, groq_processor
 from app.services.ai_provider import generate_prompt_from_image, get_ai_text_prompt
@@ -105,12 +104,8 @@ def _record(
     tags = _tags(prompt, style, reference_url, path)
     cloud_url = cloudinary_helper.upload_image(str(path), folder="generated")
     with closing(get_db_connection()) as conn, conn:
-        cursor = conn.execute(
-            "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)",
-            (current_user.id, filename, json.dumps(predictions)),
-        )
-        image_id = cursor.lastrowid
-        save_cloud_link(cursor, image_id, cloud_url)
+        image_id = insert_history(conn, current_user.id, filename, predictions)
+        save_cloud_link(conn, image_id, cloud_url)
         rows = [(image_id, t, "AI-Generated", 0.9) for t in tags]
         if custom_name:
             rows.append((image_id, custom_name.lower(), "Custom", 1.0))

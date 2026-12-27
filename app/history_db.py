@@ -1,17 +1,63 @@
 import json
 import sqlite3
 
-from app import app
+from app import app, db
+
+
+class PostgresHistory:
+    """Use the app engine with the same bound parameters and named rows as local history."""
+
+    def __init__(self):
+        self.connection = db.engine.connect()
+
+    def execute(self, statement, params=()):
+        # History SQL uses ? only as bind markers. Values stay separate from the query.
+        result = self.connection.exec_driver_sql(statement.replace("?", "%s"), tuple(params))
+        return result.mappings() if result.returns_rows else result
+
+    def executemany(self, statement, rows):
+        if rows:
+            self.connection.exec_driver_sql(statement.replace("?", "%s"), rows)
+
+    def commit(self):
+        self.connection.commit()
+
+    def rollback(self):
+        self.connection.rollback()
+
+    def close(self):
+        self.connection.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, *_):
+        if exc_type is None:
+            self.commit()
+        else:
+            self.rollback()
 
 
 def get_db_connection():
+    if app.config["CLOUD_DATABASE"]:
+        return PostgresHistory()
     conn = sqlite3.connect(app.config["DB_PATH"])
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def insert_history(conn, user_id, filename, predictions):
+    statement = "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)"
+    params = (user_id, filename, json.dumps(predictions))
+    if app.config["CLOUD_DATABASE"]:
+        return conn.execute(statement + " RETURNING id", params).fetchone()["id"]
+    return conn.execute(statement, params).lastrowid
+
+
 def initialize_db():
+    if app.config["CLOUD_DATABASE"]:
+        raise RuntimeError("Cloud tables must be provisioned through migrations.")
     conn = get_db_connection()
     if conn:
         with conn:

@@ -24,6 +24,7 @@ dist/
 *.db-shm
 *.db-journal
 /instance/
+/supabase/.temp/
 /static/uploads/*
 /static/generated/*
 /static/processed/*

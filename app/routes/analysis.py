@@ -13,7 +13,7 @@ from PIL import Image
 from werkzeug.utils import secure_filename
 
 from app import app
-from app.history_db import get_db_connection
+from app.history_db import get_db_connection, insert_history
 from app.images import get_exif_data, valid_upload
 from app.services import cloudinary_helper, vision
 from app.services.ai_provider import analyze_with_provider, get_ai_analysis
@@ -446,13 +446,8 @@ def analyze_image():
             conn = get_db_connection()
             if conn:
                 try:
-                    cursor = conn.cursor()
-                    cursor.execute(
-                        "INSERT INTO upload_history (user_id, filename, predictions) VALUES (?, ?, ?)",
-                        (current_user.id, unique_filename, json.dumps(db_predictions)),
-                    )
-                    image_id = cursor.lastrowid
-                    save_cloud_link(cursor, image_id, cloudinary_url)
+                    image_id = insert_history(conn, current_user.id, unique_filename, db_predictions)
+                    save_cloud_link(conn, image_id, cloudinary_url)
 
                     if image_id and tags_to_save:
                         normalized_tags = normalize_and_merge_tags(tags_to_save)
@@ -461,13 +456,13 @@ def analyze_image():
                             for tag in normalized_tags
                         ]
 
-                        cursor.executemany(
+                        conn.executemany(
                             "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
                             tag_insert_data,
                         )
                     conn.commit()
                 except Exception as e:
-                    print(f"[ERROR] DB transaction failed: {e}")
+                    app.logger.error("History transaction failed (%s)", type(e).__name__)
                     conn.rollback()
                     return jsonify(error="Could not save image history."), 500
                 finally:
@@ -479,17 +474,9 @@ def analyze_image():
 
         return jsonify(response_data)
 
-    # In app.py -> def analyze_image():
-
     except Exception as e:
-        print(f"[ERROR] An error occurred during analysis: {e}")
-        import traceback
-
-        traceback.print_exc()
-        # REPLACE THIS LINE:
-        # return jsonify({'error': 'An unexpected error occurred during analysis.'}), 500
-        # WITH THIS LINE:
-        return jsonify({"error": f"Analysis Error: {str(e)}"}), 500
+        app.logger.error("Analysis failed (%s)", type(e).__name__)
+        return jsonify(error="Analysis failed. Please try again."), 500
 
 
 @app.route("/ask", methods=["POST"])
@@ -516,6 +503,7 @@ def ask_analyzer_question():
             return jsonify(error=answer), 503
 
         # --- SAVE Q&A TO HISTORY DATABASE ---
+        conn = None
         try:
             conn = get_db_connection()
             # Find the history record for this filename and current user
@@ -546,9 +534,11 @@ def ask_analyzer_question():
                     (json.dumps(predictions), record["id"]),
                 )
                 conn.commit()
-            conn.close()
         except Exception as db_error:
-            print(f"[WARNING] Could not save Q&A to history: {db_error}")
+            app.logger.warning("Could not save Q&A (%s)", type(db_error).__name__)
+        finally:
+            if conn is not None:
+                conn.close()
 
         return jsonify({"answer": answer})
     except Exception as e:

@@ -53,7 +53,7 @@ def storage():
 
                 # Parse timestamp
                 ts_str = record.get("upload_timestamp")
-                if ts_str:
+                if isinstance(ts_str, str) and ts_str:
                     try:
                         record["upload_timestamp"] = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
                     except ValueError:

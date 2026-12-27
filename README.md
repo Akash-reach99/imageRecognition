@@ -30,6 +30,8 @@ English recognition runs in your browser. The app saves the photo, text and boxe
 
 ## Quick start
 
+For a hosted database, see [Supabase Postgres setup](docs/supabase.md). The local setup below keeps accounts in PostgreSQL and history in SQLite.
+
 These instructions use Windows PowerShell, Python 3.13 and PostgreSQL. Start PostgreSQL and create a database named `image_suite`. The application account needs permission to create tables there.
 
 ### 1. Install the project
