@@ -18,6 +18,11 @@ from app.history_db import get_db_connection
 from app.services.media import display_name, local_path, request_path
 
 
+def report_text(value):
+    """Only the report template may supply ReportLab markup."""
+    return escape(str(value)).replace("\n", "<br/>")
+
+
 @app.route("/history/download_pdf/<int:record_id>")
 @login_required
 def download_pdf(record_id):
@@ -71,8 +76,8 @@ def download_pdf(record_id):
                 img.drawHeight = img_height
                 img.drawWidth = img_width
                 story_list.append(img)
-            except Exception as e:
-                story_list.append(Paragraph(f"[Image Error: {e}]", styles["Normal"]))
+            except Exception:
+                story_list.append(Paragraph("[Image unavailable]", styles["Normal"]))
 
     # --- PDF Generation ---
     buffer = BytesIO()
@@ -87,8 +92,8 @@ def download_pdf(record_id):
 
     # 1. Title
     story.append(Paragraph("Analysis Report", styles["Title"]))
-    story.append(Paragraph(f"File: {filename}", styles["Heading3"]))
-    story.append(Paragraph(f"Date: {timestamp}", styles["Normal"]))
+    story.append(Paragraph(f"File: {report_text(filename)}", styles["Heading3"]))
+    story.append(Paragraph(f"Date: {report_text(timestamp)}", styles["Normal"]))
     story.append(Spacer(1, 12))
 
     # 2. Main Image
@@ -101,11 +106,17 @@ def download_pdf(record_id):
 
         # Display Prompt
         if "prompt" in predictions:
-            story.append(Paragraph(f"<b>Prompt:</b> {predictions['prompt']}", styles["Normal"]))
+            story.append(
+                Paragraph(f"<b>Prompt:</b> {report_text(predictions['prompt'])}", styles["Normal"])
+            )
             story.append(Spacer(1, 6))
 
         if "style_used" in predictions:
-            story.append(Paragraph(f"<b>Style:</b> {predictions['style_used']}", styles["Normal"]))
+            story.append(
+                Paragraph(
+                    f"<b>Style:</b> {report_text(predictions['style_used'])}", styles["Normal"]
+                )
+            )
             story.append(Spacer(1, 6))
 
         # Display Reference Image if available
@@ -128,14 +139,14 @@ def download_pdf(record_id):
         # Caption
         if gemini.get("caption"):
             story.append(Paragraph("<b>✨ Caption:</b>", styles["Heading4"]))
-            story.append(Paragraph(gemini["caption"], styles["Normal"]))
+            story.append(Paragraph(report_text(gemini["caption"]), styles["Normal"]))
             story.append(Spacer(1, 6))
 
         # Overview/Summary (new format: overview, fallback: summary)
         overview_text = gemini.get("overview") or gemini.get("summary") or ""
         if overview_text:
             story.append(Paragraph("<b>📸 Overview:</b>", styles["Heading4"]))
-            overview_text = overview_text.replace("**", "").replace("\n", "<br/>")
+            overview_text = report_text(overview_text.replace("**", ""))
             story.append(Paragraph(overview_text, styles["Normal"]))
             story.append(Spacer(1, 6))
 
@@ -143,7 +154,7 @@ def download_pdf(record_id):
         details_text = gemini.get("details") or ""
         if details_text:
             story.append(Paragraph("<b>🔍 Key Details:</b>", styles["Heading4"]))
-            details_text = details_text.replace("**", "").replace("\n", "<br/>")
+            details_text = report_text(details_text.replace("**", ""))
             story.append(Paragraph(details_text, styles["Normal"]))
             story.append(Spacer(1, 6))
 
@@ -151,7 +162,7 @@ def download_pdf(record_id):
         comprehensive_text = gemini.get("comprehensive") or gemini.get("detailed_prompt") or ""
         if comprehensive_text:
             story.append(Paragraph("<b>📝 Detailed Analysis:</b>", styles["Heading4"]))
-            comprehensive_text = comprehensive_text.replace("**", "").replace("\n", "<br/>")
+            comprehensive_text = report_text(comprehensive_text.replace("**", ""))
             story.append(Paragraph(comprehensive_text, styles["Normal"]))
             story.append(Spacer(1, 6))
 
@@ -159,7 +170,7 @@ def download_pdf(record_id):
         style_text = gemini.get("style") or ""
         if style_text:
             story.append(Paragraph("<b>🎨 Visual Style:</b>", styles["Heading4"]))
-            style_text = style_text.replace("**", "").replace("\n", "<br/>")
+            style_text = report_text(style_text.replace("**", ""))
             story.append(Paragraph(style_text, styles["Normal"]))
             story.append(Spacer(1, 6))
 
@@ -167,14 +178,14 @@ def download_pdf(record_id):
         social_text = gemini.get("social_post") or ""
         if social_text:
             story.append(Paragraph("<b>📱 Social Media Post:</b>", styles["Heading4"]))
-            story.append(Paragraph(social_text, styles["Normal"]))
+            story.append(Paragraph(report_text(social_text), styles["Normal"]))
             story.append(Spacer(1, 6))
 
         # Fun Fact / Did You Notice (new format: fun_fact, fallback: hidden_details)
         fun_fact_text = gemini.get("fun_fact") or gemini.get("hidden_details") or ""
         if fun_fact_text and fun_fact_text != "No specific hidden details noted.":
             story.append(Paragraph("<b>💡 Did You Notice?</b>", styles["Heading4"]))
-            fun_fact_text = fun_fact_text.replace("**", "").replace("\n", "<br/>")
+            fun_fact_text = report_text(fun_fact_text.replace("**", ""))
             story.append(Paragraph(fun_fact_text, styles["Normal"]))
             story.append(Spacer(1, 6))
 
@@ -182,7 +193,7 @@ def download_pdf(record_id):
         sd_prompts_text = gemini.get("sd_prompts") or ""
         if sd_prompts_text:
             story.append(Paragraph("<b>🎭 Recreation Prompts:</b>", styles["Heading4"]))
-            story.append(Paragraph(sd_prompts_text, styles["Normal"]))
+            story.append(Paragraph(report_text(sd_prompts_text), styles["Normal"]))
             story.append(Spacer(1, 6))
 
     # 4.5 AI Visual Analytics (NEW SECTION)
@@ -195,14 +206,20 @@ def download_pdf(record_id):
         if key_insights:
             insights_text = []
             if key_insights.get("overall_score"):
-                insights_text.append(f"<b>Quality Score:</b> {key_insights['overall_score']}%")
+                insights_text.append(
+                    f"<b>Quality Score:</b> {report_text(key_insights['overall_score'])}%"
+                )
             if key_insights.get("resolution_quality"):
-                insights_text.append(f"<b>Resolution:</b> {key_insights['resolution_quality']}")
+                insights_text.append(
+                    f"<b>Resolution:</b> {report_text(key_insights['resolution_quality'])}"
+                )
             if key_insights.get("mood_summary"):
                 mood_emoji = key_insights.get("mood_emoji", "🎭")
-                insights_text.append(f"<b>Mood:</b> {mood_emoji} {key_insights['mood_summary']}")
+                insights_text.append(
+                    f"<b>Mood:</b> {report_text(mood_emoji)} {report_text(key_insights['mood_summary'])}"
+                )
             if key_insights.get("style_category"):
-                insights_text.append(f"<b>Style:</b> {key_insights['style_category']}")
+                insights_text.append(f"<b>Style:</b> {report_text(key_insights['style_category'])}")
 
             if insights_text:
                 story.append(Paragraph("<b>Key Insights:</b>", styles["Heading4"]))
@@ -308,7 +325,9 @@ def download_pdf(record_id):
     # 5. YOLO Analysis (Objects & Segmentation)
     if "yolo" in predictions:
         for task, result in predictions["yolo"].items():
-            story.append(Paragraph(f"Object Analysis: {task.capitalize()}", styles["Heading2"]))
+            story.append(
+                Paragraph(f"Object Analysis: {report_text(task.capitalize())}", styles["Heading2"])
+            )
 
             # Annotated Image
             if "processed_image_url" in result:
@@ -352,7 +371,7 @@ def download_pdf(record_id):
         tag_list = [
             f"{t['tag_name']} ({t['confidence'] if t['confidence'] else 'AI'})" for t in tags
         ]
-        story.append(Paragraph(", ".join(tag_list), styles["Normal"]))
+        story.append(Paragraph(report_text(", ".join(tag_list)), styles["Normal"]))
         story.append(Spacer(1, 12))
 
     # 6.5 Imagga Tags (if available with confidence scores)
@@ -389,8 +408,11 @@ def download_pdf(record_id):
                 for k, v in values.items():
                     data.append(
                         [
-                            Paragraph(f"<b>{section} - {k}</b>", styles["WrapBold"]),
-                            Paragraph(str(v), styles["WrapBold"]),
+                            Paragraph(
+                                f"<b>{report_text(section)} - {report_text(k)}</b>",
+                                styles["WrapBold"],
+                            ),
+                            Paragraph(report_text(v), styles["WrapBold"]),
                         ]
                     )
 
@@ -427,18 +449,18 @@ def download_pdf(record_id):
         ocr_data = predictions["ocr"]
         stats_parts = []
         if ocr_data.get("detection_count") is not None:
-            stats_parts.append(f"<b>Detections:</b> {ocr_data['detection_count']}")
+            stats_parts.append(f"<b>Detections:</b> {report_text(ocr_data['detection_count'])}")
         if ocr_data.get("time_taken") is not None:
-            stats_parts.append(f"<b>Time:</b> {ocr_data['time_taken']}s")
+            stats_parts.append(f"<b>Time:</b> {report_text(ocr_data['time_taken'])}s")
         if ocr_data.get("provider"):
-            stats_parts.append(f"<b>Provider:</b> {ocr_data['provider'].capitalize()}")
+            stats_parts.append(f"<b>Provider:</b> {report_text(ocr_data['provider'].capitalize())}")
 
         if stats_parts:
             story.append(Paragraph(" | ".join(stats_parts), styles["Normal"]))
             story.append(Spacer(1, 6))
 
         # OCR Text
-        ocr_text = escape(ocr_data["extracted_text"]).replace("\n", "<br/>")
+        ocr_text = report_text(ocr_data["extracted_text"])
         story.append(Paragraph(ocr_text, styles["Normal"]))
         story.append(Spacer(1, 12))
 
@@ -446,13 +468,12 @@ def download_pdf(record_id):
     if "qa_history" in predictions and predictions["qa_history"]:
         story.append(Paragraph("Follow-up Questions & Answers", styles["Heading2"]))
         for i, qa in enumerate(predictions["qa_history"], 1):
-            story.append(Paragraph(f"<b>Q{i}: {qa.get('question', 'N/A')}</b>", styles["Normal"]))
-            answer = (
-                qa.get("answer", "No answer")
-                .replace("**", "")
-                .replace("*", "")
-                .replace("\n", "<br/>")
+            story.append(
+                Paragraph(
+                    f"<b>Q{i}: {report_text(qa.get('question', 'N/A'))}</b>", styles["Normal"]
+                )
             )
+            answer = report_text(qa.get("answer", "No answer").replace("**", ""))
             story.append(Paragraph(f"A: {answer}", styles["Normal"]))
             story.append(Spacer(1, 8))
 

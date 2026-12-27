@@ -1,5 +1,6 @@
 """Check responsive pages in Edge with temporary SQLite data and local assets."""
 
+import json
 import logging
 import os
 import sys
@@ -9,6 +10,65 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
+
+SAMPLE_ANSWER = '**Blue & gold** with "quotes" and <small>literal</small>\n\n- One\n- Two'
+
+
+def check_ai_text(page):
+    """Exercise the live and saved rendering paths without contacting a provider."""
+    page.goto("/analyzer")
+    page.route("**/ask", lambda route: route.fulfill(json={"answer": SAMPLE_ANSWER}))
+    page.route(
+        "**/analyze",
+        lambda route: route.fulfill(
+            json={
+                "filename": "sample.png",
+                "original_image_url": "/uploads/sample.png",
+                "metadata": {"Camera": "<em>Lens</em>"},
+                "results": {
+                    "gemini": {"details": SAMPLE_ANSWER, "style": "A **portrait**"},
+                    "imagga": [{"name": "<em>Blue</em>", "confidence": 88}],
+                },
+            }
+        ),
+    )
+    try:
+        page.click("[data-sample]")
+        page.click("#analyze-btn")
+        page.locator("#gemini-details-content strong").wait_for(state="attached", timeout=6000)
+        assert page.text_content("#gemini-style-content strong") == "portrait"
+        assert page.text_content("#tags-container .tag-pill-name") == "<em>Blue</em>"
+        assert page.locator(".metadata-list em, #tags-container em").count() == 0
+        page.fill("#question", "What colors?")
+        page.click("#ask-form button[type=submit]")
+        page.locator("#answer-text strong").wait_for(timeout=5000)
+        for container in ("#answer-text", "#gemini-details-content"):
+            check_formatted_answer(page.locator(container))
+        page.goto("/history/1")
+        check_formatted_answer(page.locator(".qa-answer-text"))
+        check_formatted_answer(page.locator("div.simple-text").first)
+        page.evaluate("""() => {
+            const node = document.querySelector('.qa-answer-text');
+            window.renderAIText(node, '[Label](https://example.org) ![Photo](photo.png)');
+        }""")
+        assert page.locator(".qa-answer-text a, .qa-answer-text img").count() == 0
+        assert page.text_content(".qa-answer-text") == "Label Photo"
+        page.evaluate("""() => {
+            window.marked = undefined;
+            window.renderAIText(document.querySelector('.qa-answer-text'), '<em>Plain</em>');
+        }""")
+        assert page.text_content(".qa-answer-text") == "<em>Plain</em>"
+    finally:
+        page.unroute("**/ask")
+        page.unroute("**/analyze")
+    print("Analyzer and saved AI text checks passed")
+
+
+def check_formatted_answer(container):
+    assert container.locator("strong").text_content(timeout=4000) == "Blue & gold"
+    assert container.locator("li").count() == 2
+    assert container.locator("small").count() == 0
+    assert '"quotes" and <small>literal</small>' in container.text_content()
 
 
 def check_local_ocr(page):
@@ -143,7 +203,15 @@ def _preview(tmp):
         conn = get_db_connection()
         with conn:
             conn.execute(
-                "INSERT INTO upload_history (user_id,filename,predictions) VALUES (1,'sample.png','{}')"
+                "INSERT INTO upload_history (user_id,filename,predictions) VALUES (1,'sample.png',?)",
+                (
+                    json.dumps(
+                        {
+                            "qa_history": [{"question": "What colors?", "answer": SAMPLE_ANSWER}],
+                            "gemini": {"details": SAMPLE_ANSWER},
+                        }
+                    ),
+                ),
             )
         conn.close()
         server = make_server("127.0.0.1", 0, app, threaded=True)
@@ -214,6 +282,11 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
+            if "--ocr-only" not in sys.argv:
+                check_ai_text(page)
+                if "--ai-text-only" in sys.argv:
+                    assert not errors, errors
+                    return
             if "--ocr-only" in sys.argv:
                 check_local_ocr(page)
                 assert not errors, errors

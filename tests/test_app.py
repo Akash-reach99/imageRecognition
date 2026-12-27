@@ -63,6 +63,37 @@ class AppTests(unittest.TestCase):
             session["_user_id"] = "1"
             session["_fresh"] = True
 
+    def test_reports_keep_model_and_user_text_literal(self):
+        from reportlab.platypus import Paragraph
+
+        from app.routes.reports import report_text
+
+        self.sign_in()
+        sample = 'A & B <b>label</b> "blue"'
+        Image.new("RGB", (40, 30)).save(Path(app.config["UPLOAD_FOLDER"]) / "sample.png")
+        self.assertEqual(
+            report_text(sample + "\nnext"), 'A &amp; B &lt;b&gt;label&lt;/b&gt; "blue"<br/>next'
+        )
+        data = {
+            "gemini": {"caption": sample, "details": sample},
+            "metadata": {"Camera": {"Model": sample}},
+            "qa_history": [{"question": sample, "answer": sample}],
+            "ocr": {"extracted_text": sample},
+        }
+        with closing(get_db_connection()) as conn, conn:
+            record = conn.execute(
+                "INSERT INTO upload_history (user_id, filename, predictions) VALUES (1, ?, ?)",
+                ("sample.png", json.dumps(data)),
+            ).lastrowid
+        with patch("app.routes.reports.Paragraph", wraps=Paragraph) as paragraph:
+            with self.client.get(f"/history/download_pdf/{record}") as response:
+                self.assertEqual(response.mimetype, "application/pdf")
+                self.assertTrue(response.data.startswith(b"%PDF"))
+        inputs = [c.args[0] for c in paragraph.call_args_list if "label" in c.args[0]]
+        self.assertEqual(len(inputs), 6)
+        for value in inputs:
+            self.assertIn(report_text(sample), value)
+
     def test_public_pages(self):
         for path in ["/", "/login", "/register", "/about"]:
             self.assertEqual(self.client.get(path).status_code, 200, path)

@@ -7,6 +7,7 @@
     <title>Analysis details &middot; AI Image Suite</title>
     {% include '_head.html' %}
     <script src="/static/vendor/marked/marked.min.js"></script>
+    <script src="{{ url_for('static', filename='js/ai-text.js') }}"></script>
     <script src="/static/vendor/chart.js/dist/chart.umd.js"></script>
 </head>
 
@@ -482,8 +483,7 @@
                                 </div>
                                 <div class="qa-answer">
                                     <i class="fa-solid fa-robot"></i>
-                                    <div class="qa-answer-text" id="qa-answer-{{ loop.index }}"
-                                        data-markdown="{{ qa.answer | tojson }}">{{ qa.answer }}</div>
+                                    <div class="qa-answer-text" id="qa-answer-{{ loop.index }}">{{ qa.answer }}</div>
                                 </div>
                             </div>
                             {% endfor %}
@@ -504,16 +504,8 @@
     <script>
         // Initialize Markdown Rendering
         document.addEventListener('DOMContentLoaded', function () {
-            // Render all elements with data-markdown attribute
-            document.querySelectorAll('[data-markdown]').forEach(function (element) {
-                try {
-                    const markdownData = JSON.parse(element.dataset.markdown);
-                    if (markdownData && typeof marked !== 'undefined') {
-                        element.innerHTML = marked.parse(markdownData);
-                    }
-                } catch (e) {
-                    console.error('Error parsing markdown:', e);
-                }
+            document.querySelectorAll('.qa-answer-text, div.simple-text').forEach(element => {
+                window.renderAIText(element, element.textContent);
             });
         });
 

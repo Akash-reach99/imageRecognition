@@ -7,7 +7,8 @@ Flask image workspace for desktop and Android browsers. Priorities are speed, st
 Agreed workflow for future improvements: implement one change, test it, update this memory, review the diff for private or unrelated files, commit the verified work with a descriptive message, push to the existing GitHub repository and verify the remote commit. Report any pending steps. Avoid empty commits or splitting work just to increase activity.
 
 - Startup supports Wi-Fi links and quieter request logs. Both HTTP listeners were tested on a temporary port. The earlier preview helper was also tested on a phone.
-- Phase 1.1 added Cloudflare verification, SMTP login and error classification to `scripts/check_keys.py`. Offline by default. All eight online checks ran, including a follow-up identity check. Keep individual account results private. The suite passed 55 tests and lint. Check Git for publication status.
+- Phase 1.1 added Cloudflare verification, SMTP login and error classification to `scripts/check_keys.py`. Offline by default. All eight online checks ran. Keep individual account results private.
+- Phase 1.2 uses `static/js/ai-text.js` for Analyzer and saved Q&A. Marked supplies tokens only. Construct formatting with DOM nodes, keep labels as text, and escape report values in `app/routes/reports.py`. Verified 56 tests, lint and Edge previews with simulated answers, OCR and object detection. Run `python -m scripts.preview_ui --ai-text-only` for the focused browser check.
 - Standard launch from PowerShell is `.\venv\Scripts\python.exe app.py`. Ctrl+C stops both listeners. Optional `WIFI_PREVIEW_NETWORK` is local configuration for trusted Wi-Fi. Debug stays laptop-only. Check running processes when asked, never infer port status from this note.
 - Run `.\venv\Scripts\python.exe -m unittest discover -s tests -q` and use `scripts/preview_ui.py` for relevant browser checks. See [tool guide](tool-experience.md).
 
@@ -20,7 +21,7 @@ Agreed workflow for future improvements: implement one change, test it, update t
 
 ## Suggested backlog in priority order
 
-1. Security and API health. Sanitize rendered AI output, review credential rotation and database/firewall access. Metadata checks do not establish remaining credits or inference access.
+1. Security and API health. Review credential rotation and database/firewall access. Metadata checks do not establish remaining credits or inference access.
 2. Performance. Benchmark OCR worker reuse and poster passes, compare fast and accurate YOLO, review unused weights before removal, defer libraries, compress samples and evaluate parallel tasks.
 3. Simplify results. Merge duplicate tags, label AI estimates, consolidate editing and filters, move expensive bulk actions into advanced options.
 4. Mobile UI. Compact dashboard, pinned tools, collapsible results, accessible Generate button, loading/cancel, undo, OCR search/zoom, history selection and consistent icons.

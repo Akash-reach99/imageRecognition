@@ -168,9 +168,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             yoloVisionAnalysisSection.classList.add('hidden');
             segmentationToolbox.classList.add('hidden');
-            yoloPlotsGrid.innerHTML = '';
+            yoloPlotsGrid.replaceChildren();
             yoloDetectionResults.classList.add('hidden');
-            yoloCountContainer.innerHTML = '';
+            yoloCountContainer.replaceChildren();
 
             currentOriginalUrl = '';
             currentMaskUrl = '';
@@ -475,7 +475,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!question || !currentFilename) { alert("An image must be analyzed first."); return; }
             qaLoader.classList.remove('hidden');
             answerContainer.classList.add('hidden');
-            // --- REPLACE THE ENTIRE TRY/CATCH BLOCK WITH THIS ---
             try {
                 const response = await fetch('/ask', {
                     method: 'POST',
@@ -486,17 +485,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await response.json();
                 if (data.error) throw new Error(data.error);
 
-                // 1. Convert Markdown to HTML (Requires marked.js library)
-                // If you haven't added <script src="...marked.min.js"> to analyzer.html, do that!
-                const rawHTML = marked.parse(data.answer);
-
-                // 2. Get the answer text element
                 const answerText = document.getElementById('answer-text');
-
-                // 3. Set the HTML content (instead of textContent)
-                answerText.innerHTML = rawHTML;
-
-                // 4. Apply "Typewriter/Fade" Animation
+                window.renderAIText(answerText, data.answer);
                 answerContainer.classList.remove('hidden');
                 answerText.style.animation = 'none';
                 answerText.offsetHeight; /* Trigger reflow to restart animation */
@@ -520,16 +510,49 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // --- Function to Display Full Analysis Results ---
+    function textNode(tag, value, className = '') {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.textContent = value;
+        return node;
+    }
+
+    function tagPill(tag) {
+        const pill = document.createElement('div');
+        pill.className = 'tag-pill';
+        const custom = tag.source === 'Custom';
+        const label = custom ? 'Custom' : Math.round(tag.confidence) + '%';
+        const badge = textNode('span', label, 'tag-pill-confidence');
+        if (custom) {
+            pill.style.background = 'linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.05))';
+            pill.style.borderColor = badge.style.background = '#22c55e';
+        }
+        pill.append(textNode('span', tag.name, 'tag-pill-name'), badge);
+        return pill;
+    }
+
+    function plotCard(task, url, title = task.charAt(0).toUpperCase() + task.slice(1)) {
+        const card = textNode('article', '', 'yolo-card');
+        card.append(textNode('h4', 'YOLOv8: ' + title));
+        if (url) {
+            const image = document.createElement('img');
+            image.className = 'zoomable';
+            image.alt = 'Processed for ' + task;
+            image.src = url;
+            card.append(image);
+        }
+        return card;
+    }
+
     function displayResults(data) {
         // 1. Reset
-        yoloPlotsGrid.innerHTML = '';
+        yoloPlotsGrid.replaceChildren();
         segmentationToolbox.classList.add('hidden');
         yoloVisionAnalysisSection.classList.add('hidden');
         resetToolboxUI();
         currentMaskUrl = '';
         yoloDetectionResults.classList.add('hidden');
-        yoloCountContainer.innerHTML = '';
+        yoloCountContainer.replaceChildren();
 
         const geminiContainer = document.getElementById('gemini-results');
         const ocrContainer = document.getElementById('ocr-results');
@@ -547,7 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
         imaggaContainer.classList.add('hidden');
         if (aiAnalyticsContainer) aiAnalyticsContainer.classList.add('hidden');
         if (statsContainer) statsContainer.classList.add('hidden');
-        if (imaggaTagsContent) imaggaTagsContent.innerHTML = '';
+        if (imaggaTagsContent) imaggaTagsContent.replaceChildren();
 
         // 2. Show containers
         resultsContainer.classList.remove('hidden');
@@ -563,7 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 2. Check if the backend sent us suggestions
             if (data.results.gemini.suggestions) {
-                suggestionContainer.innerHTML = ''; // Clear the old "static" buttons
+                suggestionContainer.replaceChildren(); // Clear the old "static" buttons
 
                 // 3. Loop through each suggestion and create a button
                 data.results.gemini.suggestions.forEach((question, index) => {
@@ -606,7 +629,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const detailsEl = document.getElementById('gemini-details-content');
             const detailsContent = gemini.details || '';
             if (detailsContent) {
-                detailsEl.innerHTML = marked.parse(detailsContent);
+                window.renderAIText(detailsEl, detailsContent);
             } else {
                 // Fallback: parse detailed_prompt if no details field
                 const legacyDetails = gemini.detailed_prompt || '';
@@ -614,7 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Remove SD prompts from legacy format
                     const promptMarker = '**Stable Diffusion Prompt Suggestions:**';
                     const cleanDetails = legacyDetails.split(promptMarker)[0].trim();
-                    detailsEl.innerHTML = marked.parse(cleanDetails);
+                    window.renderAIText(detailsEl, cleanDetails);
                 } else {
                     detailsEl.textContent = 'No details available.';
                 }
@@ -624,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const comprehensiveEl = document.getElementById('gemini-comprehensive-content');
             const comprehensiveContent = gemini.comprehensive || '';
             if (comprehensiveContent) {
-                comprehensiveEl.innerHTML = marked.parse(comprehensiveContent);
+                window.renderAIText(comprehensiveEl, comprehensiveContent);
             } else {
                 comprehensiveEl.textContent = 'No detailed analysis available.';
             }
@@ -633,7 +656,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const styleEl = document.getElementById('gemini-style-content');
             const styleContent = gemini.style || '';
             if (styleContent) {
-                styleEl.innerHTML = marked.parse(styleContent);
+                window.renderAIText(styleEl, styleContent);
             } else {
                 styleEl.textContent = 'No style analysis available.';
             }
@@ -645,7 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const funFactEl = document.getElementById('gemini-funfact-content');
             const funFactContent = gemini.fun_fact || gemini.hidden_details || '';
             if (funFactContent && funFactContent !== 'No specific hidden details noted.') {
-                funFactEl.innerHTML = marked.parse(funFactContent);
+                window.renderAIText(funFactEl, funFactContent);
             } else {
                 funFactEl.textContent = 'No special observations noted.';
             }
@@ -670,26 +693,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             geminiContainer.classList.remove('hidden');
         }
-
-        // 5. Imagga Tags - HIDDEN (already combined in Smart Tags section above)
-        // Tags from Imagga are now merged into the unified "Smart Tags" section
-        // to avoid redundant display. Keeping the data processing but not displaying separately.
-        /*
-        if (data.results.imagga && data.results.imagga.length > 0) {
-            imaggaTagsContent.className = 'tag-pills-container imagga-pills';
-            imaggaTagsContent.innerHTML = '';
-            data.results.imagga.forEach(tag => {
-                const pill = document.createElement('div');
-                pill.className = 'tag-pill';
-                pill.innerHTML = `
-                    <span class="tag-pill-name">${tag.name}</span>
-                    <span class="tag-pill-confidence">${Math.round(tag.confidence)}%</span>
-                `;
-                imaggaTagsContent.appendChild(pill);
-            });
-            imaggaContainer.classList.remove('hidden');
-        }
-        */
 
         // 6. AI Visual Analytics - CHART.JS PROFESSIONAL VISUALIZATION
         const analyticsContainer = document.getElementById('ai-analytics-results');
@@ -1104,29 +1107,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     }
                                 });
 
-                                // Re-render tags with custom tags included
-                                tagsContainerEl.innerHTML = '';
-                                const sortedTags = Array.from(allTags.values()).sort((a, b) => b.confidence - a.confidence);
-                                sortedTags.forEach(tag => {
-                                    const pill = document.createElement('div');
-                                    pill.className = 'tag-pill';
-                                    if (tag.source === 'Custom') {
-                                        pill.style.background = 'linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.05) 100%)';
-                                        pill.style.borderColor = '#22c55e';
-                                        pill.innerHTML = `
-                                            <span class="tag-pill-name">${tag.name}</span>
-                                            <span class="tag-pill-confidence" style="background: #22c55e;">Custom</span>
-                                        `;
-                                    } else {
-                                        pill.innerHTML = `
-                                            <span class="tag-pill-name">${tag.name}</span>
-                                            <span class="tag-pill-confidence">${Math.round(tag.confidence)}%</span>
-                                        `;
-                                    }
-                                    tagsContainerEl.appendChild(pill);
-                                });
-
-                                tagsContainer.classList.remove('hidden');
+                                showTags();
                             }
                         }
                     }
@@ -1135,36 +1116,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             })();
 
-            // Display combined tags if any exist
-            if (allTags.size > 0) {
-                tagsContainerEl.innerHTML = '';
+            function showTags() {
+                const sorted = [...allTags.values()].sort((a, b) => b.confidence - a.confidence);
                 tagsContainerEl.className = 'tag-pills-container';
-
-                // Sort by confidence and display
-                const sortedTags = Array.from(allTags.values()).sort((a, b) => b.confidence - a.confidence);
-                sortedTags.forEach(tag => {
-                    const pill = document.createElement('div');
-                    pill.className = 'tag-pill';
-
-                    // Custom tag styling
-                    if (tag.source === 'Custom') {
-                        pill.style.background = 'linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.05) 100%)';
-                        pill.style.borderColor = '#22c55e';
-                        pill.innerHTML = `
-                            <span class="tag-pill-name">${tag.name}</span>
-                            <span class="tag-pill-confidence" style="background: #22c55e;">Custom</span>
-                        `;
-                    } else {
-                        pill.innerHTML = `
-                            <span class="tag-pill-name">${tag.name}</span>
-                            <span class="tag-pill-confidence">${Math.round(tag.confidence)}%</span>
-                        `;
-                    }
-                    tagsContainerEl.appendChild(pill);
-                });
-
-                tagsContainer.classList.remove('hidden');
+                tagsContainerEl.replaceChildren(...sorted.map(tagPill));
+                tagsContainer.classList.toggle('hidden', !sorted.length);
             }
+            showTags();
         }
 
         // 7. Image Statistics Panel
@@ -1230,48 +1188,36 @@ document.addEventListener('DOMContentLoaded', () => {
                         yoloDetectionResults.classList.remove('hidden');
                     }
 
-                    // Create detection card with image AND detected objects list below it
-                    const card = document.createElement('article');
-                    card.className = 'yolo-card detection-card';
-
-                    let content = `<h4>YOLOv8: Detection Plot</h4>`;
-                    content += `<img src="${result.processed_image_url}" alt="Processed for ${task}" class="zoomable">`;
-
-                    // Add detected objects summary directly below the image
+                    const card = plotCard(task, result.processed_image_url, 'Detection Plot');
+                    card.classList.add('detection-card');
                     if (result.detection_counts && result.total_objects > 0) {
-                        content += `<div class="detection-summary">`;
-                        content += `<p class="detection-total"><i class="fa-solid fa-magnifying-glass"></i> <strong>${result.total_objects}</strong> object${result.total_objects !== 1 ? 's' : ''} detected</p>`;
-                        content += `<div class="detection-items">`;
-
-                        const sortedCounts = Object.entries(result.detection_counts).sort(([, a], [, b]) => b - a);
-                        for (const [name, count] of sortedCounts) {
-                            content += `<span class="detection-item"><span class="detection-count">${count}×</span> ${name}</span>`;
+                        const summary = textNode('div', '', 'detection-summary');
+                        const total = textNode('p', '', 'detection-total');
+                        total.append(textNode('i', '', 'fa-solid fa-magnifying-glass'), ' ',
+                            textNode('strong', result.total_objects),
+                            result.total_objects === 1 ? ' object detected' : ' objects detected');
+                        const items = textNode('div', '', 'detection-items');
+                        for (const [name, count] of Object.entries(result.detection_counts).sort((a,b) => b[1]-a[1])) {
+                            const item = textNode('span', '', 'detection-item');
+                            item.append(textNode('span', count + '\u00d7', 'detection-count'), ' ' + name);
+                            items.append(item);
                         }
-
-                        content += `</div></div>`;
+                        summary.append(total, items);
+                        card.append(summary);
                     } else {
-                        content += `<p class="detection-none"><i class="fa-solid fa-info-circle"></i> No objects detected in this image.</p>`;
+                        card.append(textNode('p', 'No objects detected in this image.', 'detection-none'));
                     }
-
-                    card.innerHTML = content;
                     yoloPlotsGrid.appendChild(card);
                     yoloTaskFound = true;
 
                 } else if (result.type === 'annotated_image') {
-                    const card = document.createElement('article');
-                    card.className = 'yolo-card';
-                    let content = `<h4>YOLOv8: ${task.charAt(0).toUpperCase() + task.slice(1)}</h4>`;
-                    content += `<img src="${result.processed_image_url}" alt="Processed for ${task}" class="zoomable">`;
-                    card.innerHTML = content;
-                    yoloPlotsGrid.appendChild(card);
+                    yoloPlotsGrid.append(plotCard(task, result.processed_image_url));
                     yoloTaskFound = true;
                 } else if (result.type === 'classification') {
-                    const card = document.createElement('article');
-                    card.className = 'yolo-card';
-                    let content = `<h4>YOLOv8: ${task.charAt(0).toUpperCase() + task.slice(1)}</h4>`;
-                    content += `<p><strong>Class:</strong> ${result.class_name}</p><p><strong>Confidence:</strong> ${result.confidence}</p>`;
-                    card.innerHTML = content;
-                    yoloPlotsGrid.appendChild(card);
+                    const card = plotCard(task);
+                    card.append(textNode('p', 'Class: ' + result.class_name),
+                        textNode('p', 'Confidence: ' + result.confidence));
+                    yoloPlotsGrid.append(card);
                     yoloTaskFound = true;
                 }
             }
@@ -1300,8 +1246,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const metadataContainer = document.getElementById('metadata-content');
         const mapContainer = document.getElementById('map-container');
 
-        metadataContainer.innerHTML = '';
-        mapContainer.innerHTML = '';
+        metadataContainer.replaceChildren();
+        mapContainer.replaceChildren();
         mapContainer.classList.add('hidden');
 
         if (metadata && Object.keys(metadata).length > 0) {
@@ -1334,7 +1280,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const listItem = document.createElement('li');
                     // Capitalize key
                     const label = key.charAt(0).toUpperCase() + key.replace('_', ' ').slice(1);
-                    listItem.innerHTML = `<strong>${label}:</strong> ${basicProps[key]}`;
+                    listItem.append(textNode('strong', label + ':'), ' ' + basicProps[key]);
                     listElement.appendChild(listItem);
                 }
                 metadataContainer.appendChild(listElement);
@@ -1351,18 +1297,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 listElement.className = 'metadata-list';
                 for (const key in section) {
                     const listItem = document.createElement('li');
-                    listItem.innerHTML = `<strong>${key}:</strong> ${section[key]}`;
+                    listItem.append(textNode('strong', key + ':'), ' ' + section[key]);
                     listElement.appendChild(listItem);
                 }
                 metadataContainer.appendChild(listElement);
             }
 
-            // 4. GPS Map
-            if (metadata.gps_info && metadata.gps_info.latitude && metadata.gps_info.longitude) {
-                const lat = metadata.gps_info.latitude;
-                const lng = metadata.gps_info.longitude;
-                const mapUrl = `https://maps.google.com/maps?q=${lat},${lng}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
-                mapContainer.innerHTML = `<iframe width="100%" height="300" src="${mapUrl}" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" style="border:0; border-radius: var(--border-radius-lg);"></iframe>`;
+            const lat = Number(metadata.gps_info?.latitude);
+            const lng = Number(metadata.gps_info?.longitude);
+            if (metadata.gps_info?.latitude != null && metadata.gps_info?.longitude != null &&
+                Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+                const map = document.createElement('iframe');
+                map.title = 'Photo location';
+                map.width = '100%';
+                map.height = '300';
+                map.style.cssText = 'border:0; border-radius:var(--border-radius-lg)';
+                map.src = 'https://maps.google.com/maps?q=' + lat + ',' + lng + '&z=15&output=embed';
+                mapContainer.replaceChildren(map);
                 mapContainer.classList.remove('hidden');
             }
         } else {
@@ -1689,7 +1640,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const icon = type === 'success' ? 'fa-check' : (type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle');
 
-        toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+        toast.append(textNode('i', '', 'fa-solid ' + icon), ' ', textNode('span', message));
         container.appendChild(toast);
 
         // Remove after 3 seconds
@@ -1716,16 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // 1. Optimistically add to UI immediately with pill styling
-            const pill = document.createElement('div');
-            pill.className = 'tag-pill';
-            pill.style.background = 'linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.05) 100%)';
-            pill.style.borderColor = '#22c55e';
-            pill.innerHTML = `
-                <span class="tag-pill-name">${newTag}</span>
-                <span class="tag-pill-confidence" style="background: #22c55e;">Custom</span>
-            `;
-            tagsContainer.appendChild(pill);
+            tagsContainer.appendChild(tagPill({name: newTag, source: 'Custom'}));
 
             // Ensure tags section is visible
             const tagsResultsSection = document.getElementById('tags-results');

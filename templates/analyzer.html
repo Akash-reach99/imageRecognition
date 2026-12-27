@@ -11,6 +11,7 @@
     <script src="/static/vendor/chart.js/dist/chart.umd.js"></script>
     <!-- Inline styles moved to static/css/pages.css -->
     <script src="/static/vendor/marked/marked.min.js"></script>
+    <script src="{{ url_for('static', filename='js/ai-text.js') }}"></script>
 </head>
 
 <body class="page-analyzer" data-cloud="{{ 'yes' if cloud_enabled else 'no' }}">
@@ -547,7 +548,7 @@
                     <div id="qa-loader" class="loader hidden"></div>
                     <div id="answer-container" class="hidden">
                         <h4>Answer:</h4>
-                        <p id="answer-text"></p>
+                        <div id="answer-text"></div>
                     </div>
                 </article>
             </div>
