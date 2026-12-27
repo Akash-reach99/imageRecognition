@@ -64,6 +64,10 @@ Generate a secret and copy the result into `SECRET_KEY` in your local `.env`.
 
 Open [localhost:5000](http://localhost:5000). Register and verify your email, then try extracting a palette. Press **Ctrl+C** in the terminal to stop the development server.
 
+**Phone preview on Windows** is optional. On trusted Wi-Fi, set `WIFI_PREVIEW_NETWORK` in your local `.env` to your Wi-Fi adapter's private IPv4 subnet, for example `192.168.1.0/24`. Restart the same command. When the adapter named `Wi-Fi` matches that subnet, the terminal shows a second URL for your phone. Both links stop with **Ctrl+C**.
+
+The preview uses HTTP. Other devices on the matching subnet can reach the login page. Different networks can use the same subnet, so clear this setting before using an untrusted network. Leave it blank for laptop-only access. Debug mode always runs on the laptop only.
+
 ## Choose integrations
 
 | Feature | Configuration |
