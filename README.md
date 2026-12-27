@@ -108,6 +108,8 @@ Open the [offline Learning Center](learning/index.html) to explore AI provider f
 .\venv\Scripts\python.exe scripts/check_keys.py --online
 ```
 
-Tests use temporary databases and mock external calls. The default key check only inspects settings. Online checks query provider metadata without generating content. They do not test email delivery, model permissions, or future expiration dates.
+Tests use temporary databases and mock external calls. The default key check only inspects settings. With `--online`, the checker queries metadata for seven providers and signs in to SMTP over TLS without sending mail. It checks both user and account token formats for Cloudflare. It never requests generation or uploads photos.
+
+An accepted response confirms only the tested endpoint. It does not guarantee model access, remaining credits, email delivery or future validity. A 401 indicates rejected credentials. A 429 may be temporary. The checker reports expiry or quota issues only when the provider indicates them.
 
 See [the project guide](docs/development.md) for the code layout, maintenance commands, and limitations.
