@@ -1,0 +1,27 @@
+# AI Image Suite
+
+## Current handoff
+
+Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
+
+Agreed workflow for future improvements: implement one change, test it, update this memory, review the diff for private or unrelated files, commit the verified work with a descriptive message, push to the existing GitHub repository and verify the remote commit. Report any pending steps. Avoid empty commits or splitting work just to increase activity.
+
+- Startup supports Wi-Fi links and quieter request logs. Both HTTP listeners were tested on a temporary port. The earlier preview helper was also tested on a phone.
+- Phase 1.1 added Cloudflare verification, SMTP login and error classification to `scripts/check_keys.py`. Offline by default. All eight online checks ran, including a follow-up identity check. Keep individual account results private. The suite passed 55 tests and lint. Check Git for publication status.
+- Standard launch from PowerShell is `.\venv\Scripts\python.exe app.py`. Ctrl+C stops both listeners. Optional `WIFI_PREVIEW_NETWORK` is local configuration for trusted Wi-Fi. Debug stays laptop-only. Check running processes when asked, never infer port status from this note.
+- Run `.\venv\Scripts\python.exe -m unittest discover -s tests -q` and use `scripts/preview_ui.py` for relevant browser checks. See [tool guide](tool-experience.md).
+
+## File map and decisions
+
+- Startup in `app.py` and `app/dev_server.py`. Settings in `app/config.py`. Accounts in PostgreSQL, history in SQLite, private media under `instance/`. Coordinate any shared database changes separately.
+- Feature handlers in `app/routes/`, providers in `app/services/`. UI in `templates/`, `static/js/` and `static/css/`. Shared navigation uses `_nav.html`, `_tool_finder.html` and `workspace.js`.
+- Analyzer uses `analysis.py`, `analyzer.js`, `local-ocr.js`, `ocr-layout.js` and `local_ocr.py`. Browser English OCR, selectable labeled boxes, uncertain fragments, edits and export. App saves scans. AI OCR archived and disabled by user choice. Keep AI correction design-only unless requested. Object boxes use YOLO in `vision.py`.
+- Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations with manual selection available. Captions use Groq then Gemini in auto mode. Editor supports crop, resize and backgrounds. Palette supports local sampling and export.
+
+## Suggested backlog in priority order
+
+1. Security and API health. Sanitize rendered AI output, review credential rotation and database/firewall access. Metadata checks do not establish remaining credits or inference access.
+2. Performance. Benchmark OCR worker reuse and poster passes, compare fast and accurate YOLO, review unused weights before removal, defer libraries, compress samples and evaluate parallel tasks.
+3. Simplify results. Merge duplicate tags, label AI estimates, consolidate editing and filters, move expensive bulk actions into advanced options.
+4. Mobile UI. Compact dashboard, pinned tools, collapsible results, accessible Generate button, loading/cancel, undo, OCR search/zoom, history selection and consistent icons.
+5. Explore photo reuse across tools, local-only mode, tool suggestions, provider dashboard and installable app. Then deployment and GitHub presentation.
