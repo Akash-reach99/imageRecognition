@@ -13,12 +13,18 @@ The homepage includes a sample photo with illustrative detection labels. Switch 
 | Tool | Result |
 | --- | --- |
 | Image analyzer | Find objects, extract text, inspect metadata and ask follow-up questions about a photo. |
-| Color palette | Pick colors on your device, export HEX, RGB or HSL values, or request a second palette from the server. |
+| Color palette | See where each shade appears, estimate its coverage and preview a website theme with copyable CSS. |
 | Image generator | Generate from text or a reference, choose a style and shape, then add a caption or filter locally. |
 | Photo editor | Crop, resize, remove or replace the background, and download a PNG. |
 | History and storage | Search by tag, download PDF reports and manage saved images. |
 
 Open **Tools** on mobile or press **Ctrl+K** on desktop. Search by task in English or Hinglish. Try **bg hatao**, **text nikalo** or **rang**. The [tool guide](docs/tool-experience.md) explains photo reuse, on-device previews and which actions upload images.
+
+### Explore the color map
+
+Open **Palette** and select an orange swatch to highlight the car in the sample. Choose **See theme** to try the color on a light or dark website preview. Copy a single shade, export the full palette or use **Copy theme CSS** for the four website colors. The [map and preview](docs/tool-experience.md#from-photo-to-website-colors) run on your device. **Refine on server** is an optional upload.
+
+![The orange color family highlighted on the sample photo alongside the estimated share of each shade](docs/images/color-map.png)
 
 ### Try the text scanner
 

@@ -158,6 +158,93 @@ def check_local_ocr(page):
             image.screenshot(path="instance/ocr-object-check.png", animations="disabled")
 
 
+def check_palette(page, tmp):
+    """Verify the palette, map and site preview without contacting providers."""
+    from PIL import Image
+
+    page.set_default_timeout(6000)
+    page.goto("/palette_generator")
+    page.locator("#palette-container button").first.wait_for()
+    posts = []
+    page.on("request", lambda req: posts.append(req.url) if req.method == "POST" else None)
+    for width in (1440, 980, 768, 390, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        if "--screens" in sys.argv and width in (1440, 390):
+            page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+            page.screenshot(
+                path=f"instance/palette-{width}.png", full_page=width == 1440, animations="disabled"
+            )
+        for fmt in ("RGB", "HSL", "HEX"):
+            page.click(f"[data-format={fmt}]")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, fmt)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.locator("#palette-container button[aria-pressed=true]").click()
+    assert page.locator(".map-frame canvas").is_visible()
+    if "--screens" in sys.argv:
+        page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        page.locator(".palette-layout").screenshot(
+            path="instance/palette-map.png", animations="disabled"
+        )
+    page.click("#original")
+    assert not page.locator(".map-frame canvas").is_visible()
+    split = Image.new("RGBA", (100, 50), "red")
+    split.paste("blue", (60, 0, 80, 50))
+    split.paste((0, 0, 0, 0), (80, 0, 100, 50))
+    split.save(Path(tmp) / "split.png")
+    page.set_input_files("#file", str(Path(tmp) / "split.png"))
+    page.locator("#palette-container button", has_text="75%").wait_for()
+    assert page.locator("#palette-container button").count() == 2
+    page.locator("#palette-container button", has_text="25%").click()
+    assert "#0000FF" in page.inner_text(".palette-status")
+    assert page.locator("#theme-roles dd").nth(2).inner_text() == "#0000FF"
+    page.click("#theme-dark")
+    assert page.get_attribute("#theme-dark", "aria-pressed") == "true"
+    page.locator("#theme-colors button").first.click()
+    assert "#FF0000" in page.inner_text(".palette-status")
+    page.click("#copy-theme")
+    page.locator("#theme-status:not(:empty)").wait_for()
+    if page.is_visible("#theme-manual"):
+        assert "--site-accent: #FF0000" in page.input_value("#theme-manual")
+    page.click("#image-preview")
+    assert page.inner_text(".palette-status").startswith("Picked #")
+    assert not posts, "Local palette actions must not upload the image"
+    page.set_input_files("#file", str(Path(tmp) / "sample.png"))
+    page.locator("#palette-container button").nth(2).wait_for()
+    with page.expect_response("**/palette") as response:
+        page.click("#palette-submit-btn")
+    assert response.value.ok
+    page.get_by_text("Refined palette").wait_for()
+    page.click("#isolate")
+    assert page.locator(".map-frame canvas").is_visible()
+    page.click(".theme-button")
+    assert page.get_attribute("html", "data-theme") == "dark"
+    page.click(".theme-button")
+    Image.new("RGBA", (5, 5), (0, 0, 0, 0)).save(Path(tmp) / "empty.png")
+    page.set_input_files("#file", str(Path(tmp) / "empty.png"))
+    page.get_by_text("No opaque colors", exact=False).wait_for()
+    assert not page.is_visible("#website-theme")
+    assert not page.is_visible("#refine-tools")
+
+
+def check_palette_touch(touch):
+    touch.goto("/palette_generator")
+    touch.locator("#palette-container button").last.wait_for()
+    touch.locator("#palette-container button").last.tap()
+    touch.locator("#map-shortcuts button").first.tap()
+    assert touch.locator("#palette-container button").first.get_attribute("aria-pressed") == "true"
+    assert touch.locator(".map-frame canvas").is_visible()
+    touch.tap("#original")
+    assert not touch.is_visible("#map-shortcuts")
+    touch.tap("#image-preview")
+    assert touch.inner_text(".palette-status").startswith("Picked #")
+    touch.tap('a[href="#website-theme"]')
+    touch.tap("#theme-dark")
+    assert touch.get_attribute("#theme-dark", "aria-pressed") == "true"
+    touch.tap("#copy-theme")
+    touch.locator("#theme-status:not(:empty)").wait_for()
+
+
 def preview():
     # Concurrent media requests need independent SQLite connections in the test server.
     with tempfile.TemporaryDirectory() as tmp:
@@ -238,6 +325,31 @@ def _preview(tmp):
 
             page.on("response", check_response)
 
+            def touch_preview():
+                touch = browser.new_page(
+                    base_url=origin,
+                    is_mobile=True,
+                    has_touch=True,
+                    viewport={"width": 390, "height": 844},
+                )
+                touch.set_default_timeout(6000)
+                touch.on("pageerror", lambda error: errors.add(str(error)[:120]))
+                touch.on("response", check_response)
+                touch.route(
+                    "**/*",
+                    lambda route: (
+                        route.continue_()
+                        if route.request.url.startswith(origin + "/")
+                        else route.abort()
+                    ),
+                )
+                touch.goto("/login")
+                touch.fill("#username", "Alex")
+                touch.fill("#password", "preview-only")
+                touch.tap("#form-password-login button")
+                touch.wait_for_url("**/dashboard")
+                return touch
+
             def check(path):
                 page.goto(path)
                 page.wait_for_timeout(140)
@@ -283,6 +395,13 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
+            if "--palette-only" in sys.argv:
+                check_palette(page, tmp)
+                touch = touch_preview()
+                check_palette_touch(touch)
+                assert not errors, errors
+                print("Palette checks passed")
+                return
             if "--ocr-only" not in sys.argv:
                 check_ai_text(page)
                 if "--ai-text-only" in sys.argv:
@@ -449,28 +568,7 @@ def _preview(tmp):
             page.goto("/dashboard")
             if "--screens" in sys.argv:
                 page.screenshot(path="instance/dashboard-dark.png", animations="disabled")
-            touch = browser.new_page(
-                base_url=origin,
-                is_mobile=True,
-                has_touch=True,
-                viewport={"width": 390, "height": 844},
-            )
-            touch.set_default_timeout(5000)
-            touch.on("response", check_response)
-            touch.on("pageerror", lambda error: errors.add(str(error)[:120]))
-            touch.route(
-                "**/*",
-                lambda route: (
-                    route.continue_()
-                    if route.request.url.startswith(origin + "/")
-                    else route.abort()
-                ),
-            )
-            touch.goto("/login")
-            touch.fill("#username", "Alex")
-            touch.fill("#password", "preview-only")
-            touch.tap("#form-password-login button")
-            touch.wait_for_url("**/dashboard")
+            touch = touch_preview()
             touch.tap(".mobile-dock [data-find-tools]")
             if "--screens" in sys.argv:
                 touch.screenshot(path="instance/tools-touch.png", animations="disabled")

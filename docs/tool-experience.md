@@ -3,9 +3,18 @@
 ## Try it in a minute
 
 1. Sign in. On a phone, tap **Tools**. On a computer, click the search icon or press **Ctrl+K**. **Cmd+K** also opens search when the browser forwards the shortcut.
-2. Search for **rang** and open **Pick colors**. Tap **Try sample** to see a palette without choosing a personal photo.
-3. Tap the lake, the sky or the orange car to copy a color. Choose **RGB** or **HSL** to change its format. Export a set of colors with **CSS**, **Tailwind** or **JSON**.
+2. Search for **rang** and open **Pick colors**. The palette starts with a bundled mountain photo.
+3. Tap the orange swatch to locate the car in the photo. Choose **See theme** and switch between light and dark previews.
 4. Open **Tools** again and search for **text nikalo** or **bg hatao**. On desktop, use the arrow keys and Enter to select a matching tool.
+
+## From photo to website colors
+
+1. Start with the sample or **Change photo**. You can also drop or paste an image. The striped bar shows the approximate share of each color, largest first.
+2. Select a swatch to open **Color map**. The matching parts stay in color while other shades fade. On small screens, use the shortcuts below the map to compare shades. **Original** hides the overlay.
+3. Choose **HEX**, **RGB** or **HSL**, then **Copy color** for the selected shade. Tapping the photo copies the exact pixel from the original, even with the map active. **Export palette** copies all shades as CSS, Tailwind or JSON.
+4. Choose **See theme**. Try another accent or switch between **Light** and **Dark**. **Copy theme CSS** copies four custom properties for the background, text, accent and button text. The sample layout illustrates these colors. No website is published.
+
+**How to read the percentages.** The browser samples a copy up to 512 pixels on its longest edge and skips pixels below half opacity. It groups similar colors in OKLab, with extra weight on hue and saturation differences. Each included sample belongs to one swatch. A red area covering three quarters of the visible pixels will show about 75% even if the image also contains transparent padding. Small details may be missed. **Refine on server** uploads the image for a second palette and recalculates coverage locally.
 
 ## Read text
 
@@ -55,3 +64,5 @@ If clipboard access is blocked, the palette shows a text box for manual copying.
 The references suggest design patterns. To check user preference, ask a first-time reviewer to extract text, copy a color and download a cutout without coaching. Record which labels they misunderstand, whether they know when an upload happens and where they need help.
 
 Run `python -m scripts.preview_ui --screens --layout-only` in the project environment for local Edge checks with temporary data. The script simulates image generation and the touch cutout response. Omit `--layout-only` to also test the local background model. Screenshots stay under `instance/`.
+
+For palette checks alone, run `python -m scripts.preview_ui --palette-only --screens`. It exercises desktop and emulated touch controls, transparent inputs, coverage, theme CSS, local privacy and optional server refinement. Run `node --test tests/palette-engine.test.js` to check color assignment and contrast without a browser.

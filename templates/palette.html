@@ -5,17 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Color palette &middot; AI Image Suite</title>
     {% include '_head.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/palette.css') }}">
 </head>
 <body class="page-palette">
     {% include '_nav.html' %}
     {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper">
         <div class="studio-title">
-            <div><h1>Color palette</h1><p>Find colors on your device. Tap the photo to pick a shade or copy a full palette.</p></div>
+            <div><h1>Color palette</h1><p>Find a color in your photo and see it on a website.</p></div>
             <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
         <article class="palette-layout">
             <div class="input-panel">
+                <div class="palette-row" id="map-tools" hidden>
+                    <h2 id="photo-title">Your photo</h2>
+                    <div class="segments" role="group" aria-label="Photo view">
+                        <button id="original" aria-pressed="true">Original</button>
+                        <button id="isolate" aria-pressed="false"><i class="fa-solid fa-layer-group"></i> Color map</button>
+                    </div>
+                </div>
                 {{ picker() }}
                 <p class="palette-status" role="status"></p>
             </div>
@@ -23,38 +31,84 @@
                 <div class="palette-intro">
                     <div class="sample-stripe" aria-hidden="true"></div>
                     <h2>Build a palette</h2>
-                    <p>Choose a photo for an instant preview. Try the sample to explore the colors of an alpine lake.</p>
+                    <p>Choose a photo to see its color map and a matching website theme.</p>
                     <button class="outline" id="sample-palette">Use sample photo</button>
                 </div>
                 <div id="results-container" hidden>
-                    <h2 id="palette-heading">Instant palette</h2>
-                    <div class="choice-row">
-                        {% for format in ['HEX','RGB','HSL'] %}
-                        <button class="format-btn" data-format="{{ format }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ format }}</button>
-                        {% endfor %}
+                    <div class="palette-row">
+                        <h2 id="palette-heading">Instant palette</h2>
+                        <div class="segments" role="group" aria-label="Color format">
+                            {% for format in ['HEX','RGB','HSL'] %}
+                            <button class="format-btn" data-format="{{ format }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ format }}</button>
+                            {% endfor %}
+                        </div>
                     </div>
-                    <div id="palette-container" aria-label="Tap a color to copy"></div>
-                    <p class="studio-help">Tap a swatch to copy it. Export the full palette below.</p>
-                    <div class="choice-row">
-                        {% for key,title in [('css','CSS'),('tailwind','Tailwind'),('json','JSON')] %}
-                        <button id="copy-{{ key }}-btn" data-export="{{ key }}"><i class="fa-regular fa-copy"></i> {{ title }}</button>
-                        {% endfor %}
+                    <div id="coverage" aria-hidden="true"></div>
+                    <p class="studio-help">Select a shade to locate it. Percentages estimate its share of visible pixels.</p>
+                    <div id="palette-container" role="group" aria-label="Select a color for the map and website"></div>
+                    <div class="palette-actions-row">
+                        <button id="copy-shade"><i class="fa-regular fa-copy"></i> Copy color</button>
+                        <a href="#website-theme">See theme <i class="fa-solid fa-arrow-down"></i></a>
                     </div>
                     <p class="copy-status" role="status"></p>
                     <textarea id="manual-copy" aria-label="Select and copy" readonly hidden></textarea>
                 </div>
-                <div id="refine-tools" hidden>
-                <button id="palette-submit-btn" disabled>Refine on server</button>
-                <p class="studio-help">Optional. Uploads the photo for a second palette of up to 10 colors.</p>
+            </div>
+        </article>
+        <article id="website-theme" hidden>
+            <div class="palette-row">
+                <h2>Website preview</h2>
+                <div class="segments" role="group" aria-label="Preview theme">
+                    <button id="theme-light" aria-pressed="true"><i class="fa-regular fa-sun"></i> Light</button>
+                    <button id="theme-dark" aria-pressed="false"><i class="fa-regular fa-moon"></i> Dark</button>
                 </div>
-                <div class="color-lookup">
-                    <label for="color-name-input">Name a color</label>
-                    <div><input id="color-name-input" value="#5246e5" maxlength="7" spellcheck="false"><button id="color-name-btn">Get name</button></div>
-                    <p id="color-name-result" class="studio-help" role="status">Only the hex code is sent to AI for naming.</p>
+            </div>
+            <div class="theme-layout">
+                <div class="site-mock" role="img" aria-label="Sample photography website with the selected accent color">
+                    <div class="mock-top"><strong><i class="fa-solid fa-circle-half-stroke"></i> Aperture</strong><span>Work &nbsp; &nbsp; About &nbsp; &nbsp; Contact</span></div>
+                    <div class="mock-hero">
+                        <div class="mock-copy">
+                            <div>Photo journal &nbsp; / &nbsp; 01</div>
+                            <strong>A study<br>in <em>color.</em></strong>
+                            <span>View collection &nbsp; <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+                        </div>
+                        <img id="theme-photo" alt="">
+                    </div>
+                </div>
+                <div class="theme-controls">
+                    <h3>Accent color</h3>
+                    <div id="theme-colors" role="group" aria-label="Choose a website accent"></div>
+                    <dl id="theme-roles"></dl>
+                    <button id="copy-theme"><i class="fa-regular fa-copy"></i> Copy theme CSS</button>
+                    <p id="theme-status" class="copy-status" role="status"></p>
+                    <textarea id="theme-manual" aria-label="Select and copy theme CSS" readonly hidden></textarea>
                 </div>
             </div>
         </article>
+        <article class="palette-extras">
+            <div id="export-tools" hidden>
+                <h2>Export palette</h2>
+                <div class="choice-row">
+                    {% for key,title in [('css','CSS'),('tailwind','Tailwind'),('json','JSON')] %}
+                    <button id="copy-{{ key }}-btn" data-export="{{ key }}"><i class="fa-regular fa-copy"></i> {{ title }}</button>
+                    {% endfor %}
+                </div>
+                <p id="export-status" class="copy-status" role="status"></p>
+                <textarea id="export-manual" aria-label="Select and copy palette" readonly hidden></textarea>
+            </div>
+            <div id="refine-tools" hidden>
+                <h2>Second opinion</h2>
+                <button id="palette-submit-btn" disabled>Refine on server</button>
+                <p class="studio-help" id="refine-note" role="status">Optional. Uploads the photo for a second palette.</p>
+            </div>
+            <div class="color-lookup">
+                <label for="color-name-input">Name a color</label>
+                <div><input id="color-name-input" value="#5246e5" maxlength="7" spellcheck="false"><button id="color-name-btn">Get name</button></div>
+                <p id="color-name-result" class="studio-help" role="status">Only the hex code is sent to AI for naming.</p>
+            </div>
+        </article>
     </main>
+    <script src="{{ url_for('static', filename='js/palette-engine.js') }}"></script>
     <script src="{{ url_for('static', filename='js/palette.js') }}"></script>
 </body>
 </html>

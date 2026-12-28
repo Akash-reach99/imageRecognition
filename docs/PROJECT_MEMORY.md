@@ -2,7 +2,9 @@
 
 ## Current handoff
 
-**Cloudinary live test passed.** One synthetic PNG returned 401 unsigned and 200 privately after local removal. Every pixel matched. Deletion confirmed by asset lookup (404). Flask ownership tested offline. See [media guide](connections/cloudinary.md), `media.py` and `storage.py`. Supabase has seven private tables with RLS. Synthetic links and rollback verified with `python -m scripts.check_supabase --test-write`. No data migrated.
+**Palette upgraded.** `palette-engine.js` shares sampled pixel assignments between coverage and map. `palette.js` updates the light/dark website preview and exports CSS. These run locally. Server refinement remains optional. Verified 65 Python tests, four Node tests and Edge desktop and emulated touch via `python -m scripts.preview_ui --palette-only`.
+
+Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ownership tested offline. See [media guide](connections/cloudinary.md). Supabase has seven private tables with RLS. Synthetic links and rollback verified. No data migrated.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
@@ -13,8 +15,8 @@ Flask image workspace for desktop and Android browsers. Priorities are speed, st
 Implement one change, test it, update memory, review for private or unrelated files, commit descriptively, push to the existing GitHub repository and verify the remote commit. Report pending work.
 
 - Startup supports Wi-Fi links and quieter request logs. Both HTTP listeners were tested on a temporary port. The earlier preview helper was also tested on a phone.
-- Phase 1.1 added Cloudflare verification, SMTP login and error classification to `scripts/check_keys.py`. Offline by default. All eight online checks ran. Keep individual account results private.
-- Phase 1.2 uses `static/js/ai-text.js` for Analyzer and saved Q&A. Marked supplies tokens only. Construct formatting with DOM nodes, keep labels as text, and escape report values in `app/routes/reports.py`. Run `python -m scripts.preview_ui --ai-text-only` for the focused browser check.
+- `scripts/check_keys.py` defaults to offline checks. Keep individual account results private.
+- `static/js/ai-text.js` builds Analyzer and saved Q&A with DOM nodes. Marked supplies tokens only. Escape report values in `app/routes/reports.py`.
 - Standard launch from PowerShell is `.\venv\Scripts\python.exe app.py`. Ctrl+C stops both listeners. Optional `WIFI_PREVIEW_NETWORK` is local configuration for trusted Wi-Fi. Debug stays laptop-only. Check running processes when asked, never infer port status from this note.
 - Run `.\venv\Scripts\python.exe -m unittest discover -s tests -q` and use `scripts/preview_ui.py` for relevant browser checks. See [tool guide](tool-experience.md).
 
@@ -23,7 +25,7 @@ Implement one change, test it, update memory, review for private or unrelated fi
 - Startup in `app.py` and `app/dev_server.py`. Local accounts in PostgreSQL, history in SQLite, media under `instance/`. Hosted mode uses `IMAGE_SUITE_DATABASE_URL` for accounts and history. See `app/config.py`, `app/history_db.py`, `supabase/migrations/` and [setup](connections/supabase.md). The checker alone reads `.env.supabase`. Photos are separate.
 - Feature handlers in `app/routes/`, providers in `app/services/`. UI in `templates/`, `static/js/` and `static/css/`. Shared navigation uses `_nav.html`, `_tool_finder.html` and `workspace.js`.
 - Analyzer uses `analysis.py`, `analyzer.js`, `local-ocr.js`, `ocr-layout.js` and `local_ocr.py`. Browser English OCR, selectable labeled boxes, uncertain fragments, edits and export. App saves scans. AI OCR archived and disabled by user choice. Keep AI correction design-only unless requested. Object boxes use YOLO in `vision.py`.
-- Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations with manual selection available. Captions use Groq then Gemini in auto mode. Editor supports crop, resize and backgrounds. Palette supports local sampling and export.
+- Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations with manual selection available. Captions use Groq then Gemini in auto mode. Editor supports crop, resize and backgrounds.
 
 ## Suggested backlog in priority order
 
