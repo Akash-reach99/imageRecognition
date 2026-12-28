@@ -1,6 +1,6 @@
 # Cloudinary photo storage
 
-[All connections](README.md) · **Hosted storage implemented. Live upload and recovery check pending.**
+[All connections](README.md) · **Live Cloudinary test passed. Full hosted app test pending.**
 
 The database remembers which image belongs to which account. Cloudinary can hold the actual image bytes. Losing a local file is recoverable only if the corresponding cloud asset and its database link exist.
 
@@ -42,6 +42,19 @@ Deleting a history item removes its linked assets. An editor output has its own 
 4. Restart the test server and open History and the PDF. The owner should see the photo. A second account opening the same app image URL should receive HTTP 404.
 5. Delete only the test history entry. Verify that the asset is gone from Cloudinary and that the old app link no longer works. Never delete existing laptop files to simulate a restart.
 
-**Before public deployment**, verify live delivery and deletion and provision persistent private disk space for OCR and any server palette files that must survive restarts. A temporary file system alone cannot retain them.
+## Live test results
+
+The Flask storage helper uploaded one synthetic 200 × 200 PNG as an authenticated asset. No personal media or saved history was used.
+
+| Check | Observed result |
+| --- | --- |
+| Request without a signature | HTTP 401, access denied |
+| Private download after removing the local sample | HTTP 200, all 40,000 pixels matched |
+| Delete the test asset | Cloudinary returned `ok` |
+| Look up the same authenticated asset after deletion | HTTP 404, asset absent |
+
+The live run added two checks to the standard script. It compared every decoded RGB pixel with the original test color and used the Cloudinary Admin API to look up the same public ID with delivery type `authenticated` after cleanup. An unsigned denial alone cannot confirm deletion because an existing private image also denies that request.
+
+**Before public deployment**, complete steps 3–5 on the hosted app and provision persistent private disk space for OCR and any server palette files that must survive restarts. The two-account access check has passed in offline tests.
 
 [Upload code](../../app/services/cloudinary_helper.py) · [Owner checks](../../app/services/media.py) · [Cloudinary access controls](https://cloudinary.com/documentation/control_access_to_media)

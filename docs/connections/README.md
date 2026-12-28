@@ -10,7 +10,7 @@
 | Open it on a phone | [Wi-Fi preview](wifi.md) | Temporary access on a trusted network |
 | Save and share code | [GitHub](github.md) | Existing repository and commit workflow |
 | Store online accounts and history | [Supabase](supabase.md) | Direct database connection tested with synthetic records |
-| Keep photos available after a restart | [Cloudinary](cloudinary.md) | Hosted private storage implemented. Live recovery and durable OCR storage pending |
+| Keep photos available after a restart | [Cloudinary](cloudinary.md) | Live private recovery and deletion verified. Hosted restart test and durable OCR storage pending |
 | Verify registration and sign-in codes | [SMTP email](smtp.md) | Flask sends codes using your mailbox |
 | Describe an image or ask questions | [Groq](groq.md) → [Gemini](gemini.md) | Automatic order for captions and questions |
 | Generate an image | [Cloudflare](cloudflare.md) → [Pollinations](pollinations.md) | Automatic order when the first provider is unavailable |

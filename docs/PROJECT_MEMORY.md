@@ -2,11 +2,11 @@
 
 ## Current handoff
 
-**Hosted media implemented.** Supabase has seven private tables with RLS. Verified credentials, synthetic media links and rollback with `python -m scripts.check_supabase --test-write`. Security advisor clean. No data migrated. Hosted Flask requires Cloudinary for non-OCR analysis, generation and server edits. See [media guide](connections/cloudinary.md), `media.py` and `storage.py`. Cloudinary ping accepted. Recovery, isolation and cleanup tested offline.
+**Cloudinary live test passed.** One synthetic PNG returned 401 unsigned and 200 privately after local removal. Every pixel matched. Deletion confirmed by asset lookup (404). Flask ownership tested offline. See [media guide](connections/cloudinary.md), `media.py` and `storage.py`. Supabase has seven private tables with RLS. Synthetic links and rollback verified with `python -m scripts.check_supabase --test-write`. No data migrated.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-Pending live synthetic upload check with approval, durable server storage for OCR and palette, zero-cost model hosting and deployment. Preserve laptop data and confirm before transferring any of it.
+Next, plan durable server storage for OCR and palette, then zero-cost model hosting, deployment and hosted restart checks with two accounts. Preserve laptop data and confirm before transferring any of it.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 
