@@ -2,7 +2,7 @@
 
 A Flask workspace for analyzing, generating, and editing images. Crop and resize photos in the browser, remove or replace backgrounds, and export PNGs. Extract colors and camera metadata, run YOLO detection and segmentation, ask questions about an image, and export a PDF from history.
 
-**[Setup](#quick-start) · [Integrations](#choose-integrations) · [Development guide](docs/development.md) · [Model weights](weights/README.md)**
+**[Setup](#quick-start) · [Connection guides](docs/connections/README.md) · [Integrations](#choose-integrations) · [Development guide](docs/development.md) · [Model weights](weights/README.md)**
 
 ![AI Image Suite homepage with an interactive photo preview and four image tools](docs/images/homepage.png)
 
@@ -30,7 +30,7 @@ English recognition runs in your browser. The app saves the photo, text and boxe
 
 ## Quick start
 
-For a hosted database, see [Supabase Postgres setup](docs/supabase.md). The local setup below keeps accounts in PostgreSQL and history in SQLite.
+For a hosted database, see [Supabase Postgres setup](docs/connections/supabase.md). The local setup below keeps accounts in PostgreSQL and history in SQLite.
 
 These instructions use Windows PowerShell, Python 3.13 and PostgreSQL. Start PostgreSQL and create a database named `image_suite`. The application account needs permission to create tables there.
 
@@ -72,6 +72,8 @@ The preview uses HTTP. Other devices on the matching subnet can reach the login 
 
 ## Choose integrations
 
+Open the [step-by-step connection guides](docs/connections/README.md) for required credentials, data flow, verification and troubleshooting. Each service has its own Markdown file.
+
 | Feature | Configuration |
 | --- | --- |
 | Captions and questions | In `auto` mode, Groq Qwen 3.8 27B receives requests first. If unavailable or unsuccessful, Gemini 3.5 Flash-Lite receives the image or prompt. Set `AI_PROVIDER` to `groq` or `gemini` to use only one provider. |
@@ -82,6 +84,8 @@ The preview uses HTTP. Other devices on the matching subnet can reach the login 
 | Local processing | Palette, metadata, and local YOLO inference work without an AI API key |
 
 ## Storage and privacy
+
+The table describes the default laptop setup. [Hosted database mode](docs/connections/supabase.md) keeps accounts, history and photo references in PostgreSQL. [Cloudinary](docs/connections/cloudinary.md) handles selected photo files.
 
 | Location | Data |
 | --- | --- |

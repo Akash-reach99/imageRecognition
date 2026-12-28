@@ -9,7 +9,8 @@
 | `app/routes/` | HTTP endpoints grouped by feature. Import new modules in the package initializer to register routes |
 | `app/services/` | AI providers, image editing, model caching, cloud storage, and media cleanup |
 | `app/models.py` | PostgreSQL accounts and login verification |
-| `app/history_db.py` | SQLite analysis history and tags |
+| `app/history_db.py` | SQLite history locally and PostgreSQL history in hosted mode |
+| [Connection guides](connections/README.md) | Setup, verification and troubleshooting for each integration |
 | `app/images.py` and `app/tags.py` | Upload validation, metadata, palettes, and tag normalization |
 | `templates/` | Jinja pages and shared navigation |
 | `static/css/` and `static/js/` | Stylesheets and client scripts. Start with main.css and follow the imports |
@@ -21,14 +22,14 @@
 1. A signed-in user submits an image and task list to `/analyze`. The default request limit is 32 MiB.
 2. The handler checks the file extension and image contents before saving. Cloud storage is optional.
 3. Selected processors return metadata, tags, or annotated images. Each YOLO model loads once per process and serializes predictions to avoid concurrent access to its predictor.
-4. History stores the local filename. SQLite links authenticated cloud copies through `cloud_assets`. Legacy cloud URLs appear in pages as `cloud-<history id>`. Flask checks ownership before fetching the bytes. Signed download URLs stay on the server.
-5. New images go in `instance/media/`. The resolver in `app/services/media.py` also reads older local files linked to history. It checks saved fields for masks, annotations and reference images. Standalone editor and palette outputs use `standalone_media`. Old files without a recorded owner stay inaccessible.
+4. History stores the local filename. The active history database links authenticated cloud copies through `cloud_assets`. Legacy cloud URLs appear in pages as `cloud-<history id>`. Flask checks ownership before fetching the bytes. Signed download URLs stay on the server.
+5. New images go in `instance/media/` locally. [Hosted mode](connections/supabase.md) defaults to `instance/cloud-media/`. The resolver in `app/services/media.py` also reads older local files linked to history. It checks saved fields for masks, annotations and reference images. Standalone editor and palette outputs use `standalone_media`. Old files without a recorded owner stay inaccessible.
 
 The split between PostgreSQL and SQLite keeps existing data usable. Back up both databases and media together. Deleting a history record can delete its cloud asset. Batch cleanup commits per record, so an interrupted batch may have partially completed. Previously retained local copies of cloud uploads may lack a database reference.
 
 ## Sign-in and verification
 
-Running `python app.py` creates the `pending_verification` table alongside the existing accounts. No account reset is needed. Request a fresh code after upgrading. Old pending sessions are no longer valid.
+Local startup creates the `pending_verification` table alongside the existing accounts. Hosted mode requires [database migrations](connections/supabase.md). No account reset is needed. Request a fresh code after upgrading. Old pending sessions are no longer valid.
 
 The browser stores a random reference for each pending login or registration. The server keeps a keyed digest of the code and any pending registration password hash. A code expires after ten minutes, allows five attempts and is consumed on success. A replacement supersedes the previous code for the same address and purpose. Expired rows are cleared when the next code is issued.
 
