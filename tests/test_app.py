@@ -13,7 +13,13 @@ from unittest.mock import patch
 from PIL import Image
 
 os.environ.pop("IMAGE_SUITE_DATABASE_URL", None)
-os.environ.update(DATABASE_URL="sqlite://", SECRET_KEY="test-only", CLOUDINARY_CLOUD_NAME="example")
+os.environ.update(
+    DATABASE_URL="sqlite://",
+    SECRET_KEY="test-only",
+    CLOUDINARY_CLOUD_NAME="example",
+    CLOUDINARY_API_KEY="",
+    CLOUDINARY_API_SECRET="",
+)
 import re
 
 from app import app, db, initialize, mail
@@ -613,6 +619,191 @@ class AppTests(unittest.TestCase):
                 )
             self.assert_private_image("/uploads/cloud-2", other)
             self.assertEqual(fetch.call_args.args[0], CLOUD)
+
+    def hosted_media(self):
+        """Use disposable tables and a fake private store. No Cloudinary requests."""
+        self.sign_in()
+        self.enterContext(patch.dict(app.config, REQUIRE_CLOUD_MEDIA=True))
+        self.enterContext(patch.object(cloudinary_helper, "is_enabled", return_value=True))
+        with closing(get_db_connection()) as conn, conn:
+            conn.execute("ALTER TABLE standalone_media ADD COLUMN cloud_url TEXT")
+            conn.execute(
+                "CREATE TABLE history_media (folder TEXT, filename TEXT, url TEXT, "
+                "image_id INTEGER REFERENCES upload_history(id) ON DELETE CASCADE, "
+                "PRIMARY KEY(folder,filename))"
+            )
+        store = {}
+
+        def upload(path, folder):
+            url = CLOUD.replace("/upload/", "/authenticated/").replace(
+                "test.png", f"{folder}/{Path(path).name}"
+            )
+            store[url] = (Path(path).read_bytes(), "image/png")
+            return url
+
+        self.enterContext(patch.object(cloudinary_helper, "upload_image", side_effect=upload))
+        self.enterContext(patch.object(cloudinary_helper, "fetch_image", side_effect=store.get))
+        self.enterContext(
+            patch.object(
+                cloudinary_helper, "delete_image", side_effect=lambda key: bool(store.pop(key))
+            )
+        )
+        return store
+
+    @staticmethod
+    def sample_png():
+        stream = io.BytesIO()
+        Image.new("RGB", (48, 24), "red").save(stream, "PNG")
+        stream.seek(0)
+        return stream
+
+    def test_hosted_generation_restores_reference_export_and_deletes_both(self):
+        store = self.hosted_media()
+        other = self.other_client()
+        output = Path(app.config["GENERATED_FOLDER"]) / "generated.png"
+        output.write_bytes(self.sample_png().read())
+        with (
+            patch("app.routes.generation.generate_prompt_from_image", return_value="red"),
+            patch(
+                "app.routes.generation.generate_image_from_prompt",
+                return_value=(output.name, "cloudflare_flux"),
+            ),
+        ):
+            response = self.client.post(
+                "/generate-image-from-image", data={"init_image": (self.sample_png(), "test.png")}
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(store), 2)
+        self.assertFalse(output.exists())
+        self.assertNotIn(b"cloudinary", response.data)
+        for key in ("generated_image_url", "original_image_url"):
+            link = response.json[key]
+            self.assertFalse((output.parent / Path(link).name).exists())
+            self.assert_private_image(link, other)
+        self.assertNotIn(b"cloudinary", self.client.get("/history").data)
+        self.assertEqual(self.client.get("/history/download_pdf/1").mimetype, "application/pdf")
+        self.assertGreater(self.client.get("/api/storage/stats").json["total_images"], 0)
+        self.assertEqual(other.post("/history/delete", json={"id": 1}).status_code, 404)
+        self.assertEqual(len(store), 2)
+        with patch.object(cloudinary_helper, "delete_image", return_value=False):
+            with self.assertLogs(app.logger, level="ERROR"):
+                self.assertEqual(
+                    self.client.post("/history/delete", json={"id": 1}).status_code, 500
+                )
+        self.assert_private_image(response.json["original_image_url"], other)
+        self.assertEqual(self.client.post("/history/delete", json={"id": 1}).status_code, 200)
+        self.assertFalse(store)
+        self.assertEqual(self.client.get(response.json["original_image_url"]).status_code, 404)
+
+    def test_hosted_detection_and_editor_recover_without_disk(self):
+        store = self.hosted_media()
+        other = self.other_client()
+        with patch("app.routes.analysis.vision.predict") as predict:
+            result = predict.return_value[0]
+            result.boxes = []
+            result.plot.side_effect = lambda save, filename: Path(filename).write_bytes(
+                self.sample_png().read()
+            )
+            response = self.client.post(
+                "/analyze", data={"tasks": "detection", "file": (self.sample_png(), "test.png")}
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(store), 2)
+        link = response.json["results"]["yolo"]["detection"]["processed_image_url"]
+        self.assertFalse((Path(app.config["PROCESSED_FOLDER"]) / Path(link).name).exists())
+        self.assert_private_image(link, other)
+        with patch(
+            "app.routes.editor.image_editor_processor.apply_remove_background",
+            return_value=Image.new("RGBA", (6, 6)),
+        ):
+            edit = self.client.post("/edit/remove-bg", data={"file": (self.sample_png(), "a.png")})
+        self.assertEqual(edit.status_code, 200, edit.data)
+        self.assertFalse((Path(app.config["PROCESSED_FOLDER"]) / edit.json["filename"]).exists())
+        self.assert_private_image(edit.json["processed_image_url"], other)
+        self.assertEqual(len(store), 3)
+        self.assertEqual(self.client.post("/history/delete", json={"id": 1}).status_code, 200)
+        self.assertEqual(len(store), 1)
+        self.assertEqual(other.post("/admin/delete_user/1").status_code, 302)
+        self.assertFalse(store)
+
+    def test_hosted_upload_failure_rolls_back_partial_batch(self):
+        from app.services.media import MediaStorageError, save_history_media
+
+        self.hosted_media()
+        url = CLOUD.replace("/upload/", "/authenticated/")
+        info = {"yolo": {"segmentation": {"mask_url": "/processed/mask.png"}}}
+        with (
+            app.test_request_context(),
+            patch.object(cloudinary_helper, "upload_image", side_effect=[url, None]),
+            patch.object(cloudinary_helper, "delete_image", return_value=True) as delete,
+        ):
+            with self.assertRaises(MediaStorageError):
+                save_history_media("uploads", "image.png", info, [])
+            delete.assert_called_once_with(url)
+        with closing(get_db_connection()) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM upload_history").fetchone()[0], 0)
+
+    def test_hosted_no_silent_fallback_or_ai_charge_when_unconfigured(self):
+        self.hosted_media()
+        with (
+            patch.object(cloudinary_helper, "is_enabled", return_value=False),
+            patch("app.routes.generation.generate_image_from_prompt") as generate,
+        ):
+            response = self.client.post("/generate-image", data={"prompt": "test"})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("storage", response.json["error"])
+            generate.assert_not_called()
+        with patch.object(cloudinary_helper, "upload_image", return_value=None):
+            response = self.client.post(
+                "/analyze", data={"tasks": "metadata", "file": (self.sample_png(), "test.png")}
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("*.png")))
+
+    def test_hosted_database_failure_discards_upload_and_temp_file(self):
+        store = self.hosted_media()
+        with patch("app.services.media.save_cloud_link", side_effect=RuntimeError("db failure")):
+            response = self.client.post(
+                "/analyze", data={"tasks": "metadata", "file": (self.sample_png(), "test.png")}
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse(store)
+        self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("*.png")))
+        with closing(get_db_connection()) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM upload_history").fetchone()[0], 0)
+
+    def test_hosted_ocr_keeps_original_and_annotation_off_cloudinary(self):
+        store = self.hosted_media()
+        word = {"text": "Test", "box": [16, 15, 90, 42]}
+        scan = {"size": [120, 60], "lines": [{**word, "words": [word]}], "elapsed_ms": 5}
+        response = self.post_ocr(scan, ["ocr", "metadata"])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(store)
+        self.assertTrue((Path(app.config["UPLOAD_FOLDER"]) / response.json["filename"]).exists())
+
+    def test_private_smoke_test_uses_unsigned_url_and_always_cleans_up(self):
+        from scripts.test_cloudinary_flow import main
+
+        sample = io.BytesIO()
+        Image.new("RGB", (200, 200), (100, 150, 200)).save(sample, "PNG")
+        url = CLOUD.replace("/upload/", "/authenticated/s--abcdefgh--/")
+        with (
+            patch.object(cloudinary_helper, "upload_image", return_value=url),
+            patch.object(
+                cloudinary_helper, "fetch_image", return_value=(sample.getvalue(), "image/png")
+            ),
+            patch.object(cloudinary_helper, "delete_image", return_value=True) as delete,
+            patch("requests.get") as fetch,
+        ):
+            fetch.return_value.status_code = 401
+            main()
+            self.assertEqual(fetch.call_args.args[0], url.replace("s--abcdefgh--/", ""))
+            delete.assert_called_once_with(url)
+            delete.reset_mock()
+            fetch.return_value.status_code = 200
+            with self.assertRaises(SystemExit):
+                main()
+            delete.assert_called_once_with(url)
 
     def test_remote_host(self):
         self.assertTrue(cloudinary_helper.is_cloudinary_url(CLOUD))

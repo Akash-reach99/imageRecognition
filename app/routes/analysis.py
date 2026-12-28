@@ -13,13 +13,19 @@ from PIL import Image
 from werkzeug.utils import secure_filename
 
 from app import app
-from app.history_db import get_db_connection, insert_history
+from app.history_db import get_db_connection
 from app.images import get_exif_data, valid_upload
-from app.services import cloudinary_helper, vision
+from app.services import vision
 from app.services.ai_provider import analyze_with_provider, get_ai_analysis
 from app.services.imagga_processor import get_imagga_tags
 from app.services.local_ocr import parse_local_ocr, save_annotated_image
-from app.services.media import request_path, save_cloud_link
+from app.services.media import (
+    MediaStorageError,
+    request_path,
+    require_media_storage,
+    save_history_media,
+    track_temporary,
+)
 from app.tags import extract_gemini_keywords, normalize_and_merge_tags
 
 
@@ -40,19 +46,21 @@ def analyze_image():
         try:
             ocr = parse_local_ocr(request.form.get("local_ocr"), file)
         except (ValueError, RecursionError, OSError):
-            return jsonify(error="Invalid local OCR result. Reload the analyzer or crop the photo and retry."), 400
+            return jsonify(
+                error="Invalid local OCR result. Reload the analyzer or crop the photo and retry."
+            ), 400
 
     try:
+        if ocr is None:
+            require_media_storage()
         filename = secure_filename(file.filename)
         ext = os.path.splitext(filename)[1]
         unique_filename = f"{uuid.uuid4()}{ext}"
         original_path = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
+        if ocr is None:
+            track_temporary("uploads", unique_filename)
         file.save(original_path)
 
-        # An OCR scan and its source stay on this app server, including combined tasks.
-        cloudinary_url = None
-        if ocr is None:
-            cloudinary_url = cloudinary_helper.upload_image(original_path, folder="uploads")
         display_url = f"/uploads/{unique_filename}"
 
         # --- Capture Basic Metadata (Always) ---
@@ -339,10 +347,14 @@ def analyze_image():
 
                         mask_filename = f"{os.path.splitext(unique_filename)[0]}_mask.png"
                         mask_path = os.path.join(app.config["PROCESSED_FOLDER"], mask_filename)
+                        if ocr is None:
+                            track_temporary("processed", mask_filename)
                         cv2.imwrite(mask_path, mask_resized * 255)
 
                         plot_filename = f"{os.path.splitext(unique_filename)[0]}_plot.jpg"
                         plot_path = os.path.join(app.config["PROCESSED_FOLDER"], plot_filename)
+                        if ocr is None:
+                            track_temporary("processed", plot_filename)
                         plot_image = results[0].plot(boxes=False)
                         cv2.imwrite(plot_path, plot_image)
 
@@ -360,6 +372,8 @@ def analyze_image():
 
                 elif task == "detection":
                     processed_filename = f"{os.path.splitext(unique_filename)[0]}_{task}{ext}"
+                    if ocr is None:
+                        track_temporary("processed", processed_filename)
                     processed_path_abs = os.path.join(
                         app.config["PROCESSED_FOLDER"], processed_filename
                     )
@@ -439,41 +453,18 @@ def analyze_image():
             except Exception as e:
                 print(f"[ERROR] Enhanced metadata extraction failed: {e}")
 
-        image_id = None
-        normalized_tags = []
-
-        if db_predictions:
-            conn = get_db_connection()
-            if conn:
-                try:
-                    image_id = insert_history(conn, current_user.id, unique_filename, db_predictions)
-                    save_cloud_link(conn, image_id, cloudinary_url)
-
-                    if image_id and tags_to_save:
-                        normalized_tags = normalize_and_merge_tags(tags_to_save)
-                        tag_insert_data = [
-                            (image_id, tag["name"], tag["source"], tag.get("confidence"))
-                            for tag in normalized_tags
-                        ]
-
-                        conn.executemany(
-                            "INSERT INTO image_tags (image_id, tag_name, source, confidence) VALUES (?, ?, ?, ?)",
-                            tag_insert_data,
-                        )
-                    conn.commit()
-                except Exception as e:
-                    app.logger.error("History transaction failed (%s)", type(e).__name__)
-                    conn.rollback()
-                    return jsonify(error="Could not save image history."), 500
-                finally:
-                    conn.close()
-
+        normalized_tags = normalize_and_merge_tags(tags_to_save) if tags_to_save else []
+        save_history_media(
+            "uploads",
+            unique_filename,
+            db_predictions,
+            [(tag["name"], tag["source"], tag.get("confidence")) for tag in normalized_tags],
+        )
         response_data["tags"] = [tag["name"] for tag in normalized_tags]
-
-        # Enhanced metadata already processed above and saved to db_predictions
-
         return jsonify(response_data)
 
+    except MediaStorageError:
+        raise
     except Exception as e:
         app.logger.error("Analysis failed (%s)", type(e).__name__)
         return jsonify(error="Analysis failed. Please try again."), 500

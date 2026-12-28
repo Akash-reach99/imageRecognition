@@ -5,6 +5,7 @@ from app import app, db
 from app.history_db import get_db_connection, is_generated
 from app.models import User
 from app.services.media import display_name, media_roots
+from app.services.storage import delete_account_media
 
 
 @app.route("/admin")
@@ -111,6 +112,11 @@ def delete_user(user_id):
         return redirect(url_for("admin_panel"))
 
     user_to_delete = db.get_or_404(User, user_id)
+    try:
+        delete_account_media(user_id)
+    except OSError:
+        flash("Media cleanup incomplete. Account retained. Retry deletion.", "danger")
+        return redirect(url_for("admin_panel"))
     db.session.delete(user_to_delete)
     db.session.commit()
 
@@ -157,7 +163,12 @@ def bulk_delete():
     if not users:
         return jsonify({"success": False, "error": "No users selected"}), 400
 
-    for user in users:
-        db.session.delete(user)
+    try:
+        for user in users:
+            delete_account_media(user.id)
+            db.session.delete(user)
+    except OSError:
+        db.session.rollback()
+        return jsonify(success=False, error="Media cleanup incomplete. Retry deletion."), 503
     db.session.commit()
     return jsonify({"success": True, "deleted": len(users)})

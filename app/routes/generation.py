@@ -1,6 +1,5 @@
 import hashlib
 import uuid
-from contextlib import closing
 from pathlib import Path
 
 from flask import jsonify, request, session
@@ -8,11 +7,15 @@ from flask_login import current_user, login_required
 from PIL import Image
 
 from app import app
-from app.history_db import get_db_connection, insert_history
 from app.images import valid_upload
-from app.services import cloudinary_helper, gemini_processor, groq_processor
+from app.services import gemini_processor, groq_processor
 from app.services.ai_provider import generate_prompt_from_image, get_ai_text_prompt
-from app.services.media import save_cloud_link
+from app.services.media import (
+    MediaStorageError,
+    require_media_storage,
+    save_history_media,
+    track_temporary,
+)
 from app.services.stability_processor import (
     IMAGE_PROVIDERS,
     GenerationError,
@@ -102,16 +105,10 @@ def _record(
     if reference_url:
         predictions["init_image_url"] = reference_url
     tags = _tags(prompt, style, reference_url, path)
-    cloud_url = cloudinary_helper.upload_image(str(path), folder="generated")
-    with closing(get_db_connection()) as conn, conn:
-        image_id = insert_history(conn, current_user.id, filename, predictions)
-        save_cloud_link(conn, image_id, cloud_url)
-        rows = [(image_id, t, "AI-Generated", 0.9) for t in tags]
-        if custom_name:
-            rows.append((image_id, custom_name.lower(), "Custom", 1.0))
-        conn.executemany(
-            "INSERT INTO image_tags (image_id,tag_name,source,confidence) VALUES (?,?,?,?)", rows
-        )
+    rows = [(t, "AI-Generated", 0.9) for t in tags]
+    if custom_name:
+        rows.append((custom_name.lower(), "Custom", 1.0))
+    image_id = save_history_media("generated", filename, predictions, rows)
     return {
         "history_id": image_id,
         "metadata": metadata,
@@ -141,11 +138,13 @@ def _generate(reference=None):
     ref_url = None
     saved = False
     try:
+        require_media_storage()
         if reference is not None:
             extension = Path(reference.filename).suffix.lower()
             ref_path = (
                 Path(app.config["UPLOAD_FOLDER"]) / f"img2img_src_{uuid.uuid4().hex}{extension}"
             )
+            track_temporary("uploads", ref_path.name)
             reference.save(ref_path)
             ref_url = f"/uploads/{ref_path.name}"
             prompt = _reference_prompt(ref_path, style)
@@ -157,6 +156,7 @@ def _generate(reference=None):
             style=style,
             model_provider=provider,
         )
+        track_temporary("generated", filename)
         info = _record(
             filename,
             prompt,
@@ -173,6 +173,8 @@ def _generate(reference=None):
         if ref_url:
             return jsonify(**info, original_image_url=ref_url, generated_image_url=url)
         return jsonify(**info, image_url=url)
+    except MediaStorageError:
+        raise
     except GenerationError as exc:
         return jsonify(error=str(exc)), exc.status
     except Exception as exc:

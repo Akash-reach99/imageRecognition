@@ -5,12 +5,11 @@ from tempfile import TemporaryDirectory
 from flask import jsonify, request
 from flask_login import login_required
 from werkzeug.exceptions import HTTPException, NotFound
-from werkzeug.utils import secure_filename
 
 from app import app
 from app.images import valid_upload
 from app.services import image_editor_processor
-from app.services.media import register_standalone, request_path
+from app.services.media import register_standalone, request_path, require_media_storage
 
 
 @app.route("/edit/spotlight", methods=["POST"])
@@ -43,12 +42,15 @@ def edit_remove_bg():
         file = request.files["file"]
         if not valid_upload(file):
             return jsonify(error="Choose a valid image."), 400
+        require_media_storage()
         try:
             with TemporaryDirectory() as temp:
                 original = os.path.join(temp, "source" + os.path.splitext(file.filename)[1])
                 file.save(original)
                 result = image_editor_processor.apply_remove_background(original, None)
                 return jsonify(_save_and_get_url(result.convert("RGBA")))
+        except HTTPException:
+            raise
         except Exception:
             app.logger.exception("Background removal failed")
             return jsonify(
@@ -156,28 +158,13 @@ def edit_filter():
     if file.filename == "":
         return jsonify({"error": "No selected file"}), 400
 
+    require_media_storage()
     try:
-        # 2. Save the uploaded file temporarily
-        # We need to save it because image_editor_processor expects a path for cv2.imread
-        filename = secure_filename(file.filename)
-        # Use a temp name to avoid conflicts if needed, or just overwrite/use distinct name
-        temp_filename = f"temp_upload_{uuid.uuid4().hex[:8]}_{filename}"
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], temp_filename)
-        file.save(filepath)
-
-        # 3. Apply the filter
-        # Ensure image_editor_processor.apply_filter is available (it is)
-        pil_image = image_editor_processor.apply_filter(filepath, filter_type)
-
-        response = _save_and_get_url(pil_image)
-
-        # Cleanup temp file
-        try:
-            os.remove(filepath)
-        except:
-            pass
-
-        return jsonify(response)
+        with TemporaryDirectory() as temp:
+            filepath = os.path.join(temp, "source" + os.path.splitext(file.filename)[1])
+            file.save(filepath)
+            pil_image = image_editor_processor.apply_filter(filepath, filter_type)
+            return jsonify(_save_and_get_url(pil_image))
 
     except HTTPException:
         raise

@@ -7,7 +7,8 @@ from flask_login import current_user, login_required
 from app import app
 from app.history_db import get_db_connection
 from app.routes.files import history_image_url
-from app.services.media import display_name, local_path
+from app.services.media import display_name
+from app.services.storage import history_size
 
 
 @app.route("/storage")
@@ -43,10 +44,9 @@ def storage():
                 record["source_type"] = "Generated" if is_generated else "Analyzed"
 
                 # Calculate file size
-                filepath = local_path(
-                    "generated" if is_generated else "uploads", record["filename"]
+                file_size = history_size(
+                    "generated" if is_generated else "uploads", record["filename"], preds
                 )
-                file_size = filepath.stat().st_size if filepath else 0
                 record["file_size"] = file_size
                 record["file_size_kb"] = round(file_size / 1024, 1) if file_size > 0 else 0
                 total_bytes += file_size
@@ -94,10 +94,9 @@ def storage_stats_api():
                 preds = json.loads(row["predictions"])
                 is_gen = "generation" in preds.get("source", "")
             except:
+                preds = {}
                 is_gen = False
-            path = local_path("generated" if is_gen else "uploads", filename)
-            if path:
-                total_bytes += path.stat().st_size
+            total_bytes += history_size("generated" if is_gen else "uploads", filename, preds)
 
         return jsonify(
             {

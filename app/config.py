@@ -36,6 +36,7 @@ class Config:
     REMEMBER_COOKIE_SAMESITE = "Lax"
     SQLALCHEMY_DATABASE_URI = cloud_url or os.environ["DATABASE_URL"]
     CLOUD_DATABASE = bool(cloud_url)
+    REQUIRE_CLOUD_MEDIA = CLOUD_DATABASE
     if CLOUD_DATABASE:
         SQLALCHEMY_ENGINE_OPTIONS = {
             "poolclass": NullPool,

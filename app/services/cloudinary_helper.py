@@ -36,8 +36,8 @@ if CLOUD_NAME and API_KEY and API_SECRET:
         )
         _configured = True
 
-    except Exception as e:
-        print(f"[CLOUDINARY] ERROR - Configuration failed: {e}")
+    except Exception:
+        print("[CLOUDINARY] Configuration failed.")
 else:
     print("[CLOUDINARY] WARNING - Keys not set. Using local storage only.")
 
@@ -110,7 +110,7 @@ def upload_image(local_path: str, folder: str = "uploads") -> str | None:
             return None
         return url
     except Exception:
-        print("[CLOUDINARY] Upload failed. Using local storage.")
+        print("[CLOUDINARY] Authenticated upload failed.")
         return None
 
 

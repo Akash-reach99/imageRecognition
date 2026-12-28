@@ -2,11 +2,11 @@
 
 ## Current handoff
 
-**Hosting step 1 complete.** Supabase PostgreSQL has six private tables with RLS and a restricted Flask role. No local records migrated. Verified TLS, synthetic accounts, OTP, history, tags and rollback with `python -m scripts.check_supabase --test-write`. Security advisor clean.
+**Hosted media implemented.** Supabase has seven private tables with RLS. Verified credentials, synthetic media links and rollback with `python -m scripts.check_supabase --test-write`. Security advisor clean. No data migrated. Hosted Flask requires Cloudinary for non-OCR analysis, generation and server edits. See [media guide](connections/cloudinary.md), `media.py` and `storage.py`. Cloudinary ping accepted. Recovery, isolation and cleanup tested offline.
 
-Maintain [connection guides](connections/README.md) with each integration change. Give every new connection its own Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index and mark pending hosting work. Verified 14 guides, local links, eight services' variable names, offline fallback demo and 58 tests.
+Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-Next, plan persistent private media with Cloudinary, then model hosting within the zero-cost budget. Web deployment is pending. Keep local data separate and confirm before transferring any of it.
+Pending live synthetic upload check with approval, durable server storage for OCR and palette, zero-cost model hosting and deployment. Preserve laptop data and confirm before transferring any of it.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 

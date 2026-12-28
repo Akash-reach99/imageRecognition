@@ -11,7 +11,7 @@
 <section class="suite-guide">
     <article><h3>Analyze a photo</h3><p>Pick a file and choose what you want to learn. YOLO can locate objects and separate them from their surroundings. You can also read image metadata or extract a color palette.</p></article>
     <article><h3>Create and refine</h3><p>Describe a scene or upload a reference image. Try a different style, remove a background, or return to a previous result in your history.</p></article>
-    <article><h3>Know where files go</h3><p>Configured AI providers receive the inputs needed for selected features. Cloudinary can store uploads and generated images. The app checks ownership before showing private images. Older public cloud links may still work. Use non-sensitive photos.</p></article>
+    <article><h3>Know where files go</h3><p>Selected AI tools send inputs to their providers. Cloudinary can store originals and generated images. Hosted mode also saves reference photos, object overlays, masks and server edits there. Scans with Read text skip this automatic upload. The app checks ownership before serving images. Older public cloud links may still work.</p></article>
 </section>
 <a class="suite-cta" href="{{ url_for('dashboard' if current_user.is_authenticated else 'register') }}">Get started &rarr;</a>
 {% endblock %}

@@ -2,14 +2,15 @@
 
 import json
 import re
-from contextlib import closing
+from contextlib import ExitStack, closing
 from pathlib import Path
 
-from flask import abort, g
+from flask import abort, g, jsonify
 from flask_login import current_user
+from werkzeug.exceptions import NotFound, ServiceUnavailable
 
 from app import app
-from app.history_db import get_db_connection, is_generated
+from app.history_db import get_db_connection, insert_history, is_generated
 from app.services import cloudinary_helper
 
 FOLDERS = {
@@ -55,13 +56,103 @@ def save_cloud_link(cursor, image_id, url):
         cursor.execute("INSERT INTO cloud_assets(image_id,url) VALUES (?,?)", (image_id, url))
 
 
+class MediaStorageError(ServiceUnavailable):
+    """A hosted request could not save its private media."""
+
+
+@app.errorhandler(MediaStorageError)
+def media_storage_error(error):
+    return jsonify(error=error.description), 503
+
+
+def require_media_storage():
+    if app.config["REQUIRE_CLOUD_MEDIA"] and not cloudinary_helper.is_enabled():
+        raise MediaStorageError("Private image storage is unavailable. Please try again later.")
+
+
+def _discard_upload(url):
+    if not cloudinary_helper.delete_image(url):
+        app.logger.error("Could not clean up an uncommitted image upload.")
+
+
+def _upload(rollback, kind, filename):
+    path = Path(app.config[FOLDERS[kind]]) / filename
+    url = cloudinary_helper.upload_image(str(path), folder=kind)
+    if url:
+        rollback.callback(_discard_upload, url)
+    elif app.config["REQUIRE_CLOUD_MEDIA"]:
+        raise MediaStorageError("Could not save the private image. Please try again later.")
+    return url
+
+
+def _related_files(info):
+    for url in related_urls(info):
+        if isinstance(url, str) and url.startswith(("/processed/", "/uploads/")):
+            _, kind, name = url.split("/", 2)
+            if valid_name(name):
+                yield kind, name
+
+
+def save_history_media(kind, filename, predictions, tags):
+    """Finish all uploads before opening the DB transaction. Roll back partial batches."""
+    with ExitStack() as rollback:
+        url = None
+        linked = []
+        # OCR and combined scans stay on this server, including all derivatives.
+        if "ocr" not in predictions:
+            if app.config["REQUIRE_CLOUD_MEDIA"]:
+                linked = list(dict.fromkeys(_related_files(predictions)))
+            url = _upload(rollback, kind, filename)
+        copies = [(folder, name, _upload(rollback, folder, name)) for folder, name in linked]
+        if url and app.config["REQUIRE_CLOUD_MEDIA"]:
+            predictions["storage_bytes"] = sum(
+                (Path(app.config[FOLDERS[folder]]) / name).stat().st_size
+                for folder, name in [(kind, filename), *linked]
+            )
+        with closing(get_db_connection()) as conn, conn:
+            image_id = insert_history(conn, current_user.id, filename, predictions)
+            save_cloud_link(conn, image_id, url)
+            if copies:
+                conn.executemany(
+                    "INSERT INTO history_media (image_id, folder, filename, url) VALUES (?, ?, ?, ?)",
+                    [(image_id, *copy) for copy in copies],
+                )
+            if tags:
+                conn.executemany(
+                    "INSERT INTO image_tags (image_id, tag_name, source, confidence) "
+                    "VALUES (?, ?, ?, ?)",
+                    [(image_id, *tag) for tag in tags],
+                )
+        rollback.pop_all()
+        return image_id
+
+
+def track_temporary(kind, name):
+    """Only register newly created scratch files in the hosted media directory."""
+    if app.config["REQUIRE_CLOUD_MEDIA"] and valid_name(name):
+        path = Path(app.config[FOLDERS[kind]]) / name
+        g.setdefault("temporary_media", set()).add(path)
+
+
 def register_standalone(kind, name):
     """Editor and palette results have no parent history record."""
-    with closing(get_db_connection()) as conn, conn:
-        conn.execute(
-            "INSERT INTO standalone_media(folder,filename,user_id) VALUES (?,?,?)",
-            (kind, name, current_user.id),
-        )
+    with ExitStack() as rollback:
+        url = None
+        if kind == "processed" and app.config["REQUIRE_CLOUD_MEDIA"]:
+            track_temporary(kind, name)
+            url = _upload(rollback, kind, name)
+        with closing(get_db_connection()) as conn, conn:
+            if url:
+                conn.execute(
+                    "INSERT INTO standalone_media(folder,filename,user_id,cloud_url) VALUES (?,?,?,?)",
+                    (kind, name, current_user.id, url),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO standalone_media(folder,filename,user_id) VALUES (?,?,?)",
+                    (kind, name, current_user.id),
+                )
+        rollback.pop_all()
 
 
 def related_urls(info):
@@ -82,11 +173,6 @@ def related_urls(info):
 
 
 def _owns_related(conn, kind, name):
-    if conn.execute(
-        "SELECT 1 FROM standalone_media WHERE folder=? AND filename=? AND user_id=?",
-        (kind, name, current_user.id),
-    ).fetchone():
-        return True
     url = f"/{kind}/{name}"
     rows = conn.execute(
         "SELECT predictions FROM upload_history WHERE user_id=? AND predictions LIKE ?",
@@ -120,8 +206,25 @@ def owned_source(kind, name, *, primary_only=False):
                 if alias:
                     return None, row["filename"]
                 return local_path(kind, name), row["url"]
-        if not primary_only and kind != "generated" and _owns_related(conn, kind, name):
-            return local_path(kind, name), None
+        if not primary_only and kind != "generated":
+            if app.config["REQUIRE_CLOUD_MEDIA"]:
+                params = (kind, name, current_user.id)
+                row = conn.execute(
+                    "SELECT m.url FROM history_media m JOIN upload_history h ON h.id=m.image_id "
+                    "WHERE m.folder=? AND m.filename=? AND h.user_id=? "
+                    "UNION ALL SELECT cloud_url AS url FROM standalone_media "
+                    "WHERE folder=? AND filename=? AND user_id=?",
+                    params + params,
+                ).fetchone()
+                if row:
+                    return local_path(kind, name), row["url"]
+            elif conn.execute(
+                "SELECT 1 FROM standalone_media WHERE folder=? AND filename=? AND user_id=?",
+                (kind, name, current_user.id),
+            ).fetchone():
+                return local_path(kind, name), None
+            if _owns_related(conn, kind, name):
+                return local_path(kind, name), None
     abort(404)
 
 
@@ -132,12 +235,23 @@ def request_path(kind, name, *, primary_only=False):
     if cloud:
         downloaded = cloudinary_helper.download_to_temp(cloud)
         if downloaded:
-            g.setdefault("temporary_media", []).append(Path(downloaded))
+            g.setdefault("temporary_media", set()).add(Path(downloaded))
             return downloaded
     abort(404)
+
+
+def optional_report_path(kind, name):
+    """Missing secondary images should not prevent exporting the rest of a report."""
+    try:
+        return request_path(kind, name)
+    except NotFound:
+        return ""
 
 
 @app.teardown_request
 def cleanup_downloads(error):
     for path in g.pop("temporary_media", []):
-        path.unlink(missing_ok=True)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            app.logger.warning("Could not remove temporary media.")

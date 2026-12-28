@@ -63,19 +63,24 @@ def test_write(conn):
                 conn, user_id, filename, {"source": "generation", "prompt": "100%?"}
             )
             save_cloud_link(conn, image_id, "https://example.invalid/sample.png")
+            conn.execute(
+                "INSERT INTO history_media (image_id, folder, filename, url) VALUES (?, ?, ?, ?)",
+                (image_id, "uploads", name + "_ref.png", "https://example.invalid/ref.png"),
+            )
             conn.executemany(
                 "INSERT INTO image_tags (image_id, tag_name, source) VALUES (?, ?, ?)",
                 [(image_id, "test", "probe"), (image_id, "sample", "probe")],
             )
             conn.execute(
-                "INSERT INTO standalone_media (folder, filename, user_id) VALUES (?, ?, ?)",
-                ("generated", filename, user_id),
+                "INSERT INTO standalone_media (folder, filename, user_id, cloud_url) VALUES (?, ?, ?, ?)",
+                ("processed", filename, user_id, "https://example.invalid/edit.png"),
             )
             row = conn.execute(
                 "SELECT count(*) AS total FROM upload_history h "
                 "JOIN image_tags t ON t.image_id=h.id JOIN cloud_assets c ON c.image_id=h.id "
+                "JOIN history_media r ON r.image_id=h.id "
                 "JOIN standalone_media m ON m.filename=h.filename AND m.user_id=h.user_id "
-                "WHERE h.user_id=? AND h.id=? AND h.predictions LIKE ?",
+                "WHERE h.user_id=? AND h.id=? AND h.predictions LIKE ? AND m.cloud_url IS NOT NULL",
                 (user_id, image_id, "%100%?%"),
             ).fetchone()
             if row["total"] != 2:

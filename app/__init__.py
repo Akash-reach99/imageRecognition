@@ -45,6 +45,8 @@ def initialize():
         with app.app_context(), db.engine.connect() as connection:
             connection.exec_driver_sql('SELECT id FROM "user" LIMIT 0')
             connection.exec_driver_sql("SELECT id FROM upload_history LIMIT 0")
+            connection.exec_driver_sql("SELECT url FROM history_media LIMIT 0")
+            connection.exec_driver_sql("SELECT cloud_url FROM standalone_media LIMIT 0")
         return
     initialize_db()
     with app.app_context():

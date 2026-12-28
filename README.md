@@ -79,7 +79,7 @@ Open the [step-by-step connection guides](docs/connections/README.md) for requir
 | Captions and questions | In `auto` mode, Groq Qwen 3.8 27B receives requests first. If unavailable or unsuccessful, Gemini 3.5 Flash-Lite receives the image or prompt. Set `AI_PROVIDER` to `groq` or `gemini` to use only one provider. |
 | Image tags | Imagga key and secret |
 | Image generation | Auto uses Cloudflare FLUX, then Pollinations FLUX if unavailable. You can also select either provider, Pollinations Z-Image Turbo, or Hugging Face directly. |
-| Cloud storage | Set all three Cloudinary values to enable automatic uploads |
+| [Cloud storage](docs/connections/cloudinary.md) | Set all three Cloudinary values for optional laptop uploads. Hosted mode requires these for non-OCR analysis, generation and server-side edits. |
 | Read text | Tesseract.js reads English in the browser. There is no API key or AI fallback for OCR. |
 | Local processing | Palette, metadata, and local YOLO inference work without an AI API key |
 
@@ -98,7 +98,7 @@ Keep `.env`, databases, user media and audit reports out of version control. Bac
 
 The app checks the signed-in account before serving images, including editor output and thumbnails. A copied app link works only for its owner. New media lives in `instance/media/`. History remains available after a refresh. The analyzer and generator no longer restore the previous result from shared browser storage.
 
-When configured, Cloudinary receives originals and generated images as authenticated uploads. Flask retrieves cloud copies on the owner's behalf. External AI providers receive inputs for the features you select. Use non-sensitive images for testing.
+When configured, Cloudinary receives originals and generated images as authenticated uploads. Hosted mode also saves reference images, detection overlays, masks and server edits there. Read text scans skip automatic Cloudinary uploads. Flask retrieves cloud copies on the owner's behalf. External AI providers receive inputs for the features you select. Use non-sensitive images for testing.
 
 Older public Cloudinary links may still work outside the app. Restrict or migrate those assets separately. Keep legacy `static/uploads`, `static/generated` and `static/processed` folders off public web servers. Flask blocks direct requests to them.
 

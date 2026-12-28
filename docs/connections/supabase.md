@@ -11,7 +11,7 @@ Photo files stay separate. This setup creates no Storage buckets and copies no l
 ## Provision a fresh database
 
 1. For a separate installation, open the [Supabase dashboard](https://supabase.com/dashboard), select the intended organization and check the quoted price. For a zero-cost setup, proceed only if the quote is zero. Create a project near the backend and keep the administrator password private.
-2. Apply both SQL files in [supabase/migrations](../../supabase/migrations) in filename order using the migration tool or SQL Editor as an administrator. The first creates the restricted login, private schema, six tables and access policies. The second aligns the OTP digest with Flask. Skip already applied migrations.
+2. Apply all SQL files in [supabase/migrations](../../supabase/migrations) in filename order using the migration tool or SQL Editor as an administrator. The first creates the restricted login, private schema, six tables and access policies. The second aligns the OTP digest with Flask. The third adds a seventh table for related images and a private link column for editor outputs. Skip already applied migrations.
 3. Set a unique random password for the restricted role with [psql](https://www.postgresql.org/docs/current/app-psql.html) using the command below while connected as an administrator. It prompts privately. This is a psql command, so run it outside the SQL Editor.
 
 ```text

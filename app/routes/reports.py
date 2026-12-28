@@ -15,7 +15,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from app import app
 from app.history_db import get_db_connection
-from app.services.media import display_name, local_path, request_path
+from app.services.media import display_name, optional_report_path, request_path
 
 
 def report_text(value):
@@ -123,7 +123,7 @@ def download_pdf(record_id):
         if "init_image_url" in predictions:
             ref_url = predictions["init_image_url"]
             ref_filename = ref_url.split("/")[-1]
-            ref_path = local_path("uploads", ref_filename) or ""
+            ref_path = optional_report_path("uploads", ref_filename)
 
             if os.path.exists(ref_path):
                 story.append(Spacer(1, 12))
@@ -332,7 +332,7 @@ def download_pdf(record_id):
             # Annotated Image
             if "processed_image_url" in result:
                 proc_filename = result["processed_image_url"].split("/")[-1]
-                proc_path = local_path("processed", proc_filename) or ""
+                proc_path = optional_report_path("processed", proc_filename)
                 story.append(Paragraph("Annotated Result:", styles["Heading4"]))
                 add_image_to_story(proc_path, 5 * inch, 4 * inch, story)
                 story.append(Spacer(1, 6))
@@ -340,7 +340,7 @@ def download_pdf(record_id):
             # Segmentation Plot
             if "plot_url" in result:
                 plot_filename = result["plot_url"].split("/")[-1]
-                plot_path = local_path("processed", plot_filename) or ""
+                plot_path = optional_report_path("processed", plot_filename)
                 story.append(Paragraph("Segmentation Plot:", styles["Heading4"]))
                 add_image_to_story(plot_path, 5 * inch, 4 * inch, story)
                 story.append(Spacer(1, 6))
@@ -437,9 +437,8 @@ def download_pdf(record_id):
         # --- NEW: Add Annotated Image ---
         if predictions["ocr"].get("annotated_image_url"):
             ocr_img_url = predictions["ocr"]["annotated_image_url"]
-            # Convert URL to local path: /processed/filename -> app.config['PROCESSED_FOLDER']/filename
             ocr_img_filename = ocr_img_url.split("/")[-1]
-            ocr_img_path = local_path("processed", ocr_img_filename) or ""
+            ocr_img_path = optional_report_path("processed", ocr_img_filename)
 
             story.append(Paragraph("Annotated Result:", styles["Heading4"]))
             add_image_to_story(ocr_img_path, 6 * inch, 5 * inch, story)

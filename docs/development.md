@@ -22,10 +22,10 @@
 1. A signed-in user submits an image and task list to `/analyze`. The default request limit is 32 MiB.
 2. The handler checks the file extension and image contents before saving. Cloud storage is optional.
 3. Selected processors return metadata, tags, or annotated images. Each YOLO model loads once per process and serializes predictions to avoid concurrent access to its predictor.
-4. History stores the local filename. The active history database links authenticated cloud copies through `cloud_assets`. Legacy cloud URLs appear in pages as `cloud-<history id>`. Flask checks ownership before fetching the bytes. Signed download URLs stay on the server.
+4. History stores a filename and links authenticated primary copies through `cloud_assets`. Hosted mode links references, masks and object overlays in `history_media`. Legacy cloud URLs appear in pages as `cloud-<history id>`. Flask checks ownership before fetching the bytes. Signed download URLs stay on the server.
 5. New images go in `instance/media/` locally. [Hosted mode](connections/supabase.md) defaults to `instance/cloud-media/`. The resolver in `app/services/media.py` also reads older local files linked to history. It checks saved fields for masks, annotations and reference images. Standalone editor and palette outputs use `standalone_media`. Old files without a recorded owner stay inaccessible.
 
-The split between PostgreSQL and SQLite keeps existing data usable. Back up both databases and media together. Deleting a history record can delete its cloud asset. Batch cleanup commits per record, so an interrupted batch may have partially completed. Previously retained local copies of cloud uploads may lack a database reference.
+Back up local PostgreSQL, SQLite and media together. Hosted mode requires [private Cloudinary storage](connections/cloudinary.md) for non-OCR analysis, generation and server edits. Temporary files are removed at request teardown. OCR and server palette files still need durable storage. Deleting a history record can delete its cloud assets. Batch cleanup commits per record, so an interrupted batch may have partially completed.
 
 ## Sign-in and verification
 
