@@ -23,6 +23,7 @@ from app.services.media import (
     MediaStorageError,
     request_path,
     require_media_storage,
+    require_ocr_storage,
     save_history_media,
     track_temporary,
 )
@@ -53,12 +54,13 @@ def analyze_image():
     try:
         if ocr is None:
             require_media_storage()
+        elif app.config["REQUIRE_CLOUD_MEDIA"]:
+            require_ocr_storage()
         filename = secure_filename(file.filename)
         ext = os.path.splitext(filename)[1]
         unique_filename = f"{uuid.uuid4()}{ext}"
         original_path = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
-        if ocr is None:
-            track_temporary("uploads", unique_filename)
+        track_temporary("uploads", unique_filename)
         file.save(original_path)
 
         display_url = f"/uploads/{unique_filename}"
@@ -347,14 +349,12 @@ def analyze_image():
 
                         mask_filename = f"{os.path.splitext(unique_filename)[0]}_mask.png"
                         mask_path = os.path.join(app.config["PROCESSED_FOLDER"], mask_filename)
-                        if ocr is None:
-                            track_temporary("processed", mask_filename)
+                        track_temporary("processed", mask_filename)
                         cv2.imwrite(mask_path, mask_resized * 255)
 
                         plot_filename = f"{os.path.splitext(unique_filename)[0]}_plot.jpg"
                         plot_path = os.path.join(app.config["PROCESSED_FOLDER"], plot_filename)
-                        if ocr is None:
-                            track_temporary("processed", plot_filename)
+                        track_temporary("processed", plot_filename)
                         plot_image = results[0].plot(boxes=False)
                         cv2.imwrite(plot_path, plot_image)
 
@@ -372,8 +372,7 @@ def analyze_image():
 
                 elif task == "detection":
                     processed_filename = f"{os.path.splitext(unique_filename)[0]}_{task}{ext}"
-                    if ocr is None:
-                        track_temporary("processed", processed_filename)
+                    track_temporary("processed", processed_filename)
                     processed_path_abs = os.path.join(
                         app.config["PROCESSED_FOLDER"], processed_filename
                     )

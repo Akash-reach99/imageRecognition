@@ -4,6 +4,7 @@ import json
 import re
 from contextlib import ExitStack, closing
 from pathlib import Path
+from shutil import copyfileobj
 
 from flask import abort, g, jsonify
 from flask_login import current_user
@@ -36,6 +37,10 @@ def valid_name(name):
 def media_roots(kind):
     root = Path(app.config[FOLDERS[kind]])
     roots = [root]
+    if kind in ("uploads", "processed") and app.config["REQUIRE_CLOUD_MEDIA"]:
+        scans = ocr_storage_root()
+        if scans:
+            roots.insert(0, scans / kind)
     if root == Path(app.instance_path) / "media" / kind:
         roots.append(Path(app.static_folder) / kind)
     return roots
@@ -70,6 +75,52 @@ def require_media_storage():
         raise MediaStorageError("Private image storage is unavailable. Please try again later.")
 
 
+def ocr_storage_root():
+    """Only use an explicitly provisioned private volume, separate from scratch files."""
+    configured = app.config.get("OCR_STORAGE_DIR")
+    if not configured or not Path(configured).is_absolute():
+        return None
+    try:
+        root = Path(configured).resolve(strict=True)
+        if root.is_relative_to(Path(app.static_folder).resolve()):
+            return None
+        for setting in FOLDERS.values():
+            if root.is_relative_to(Path(app.config[setting]).resolve()):
+                return None
+        for kind in ("uploads", "processed"):
+            folder = root / kind
+            if not folder.is_dir() or folder.resolve() != folder:
+                return None
+            if folder == Path(app.config[FOLDERS[kind]]).resolve():
+                return None
+        return root
+    except (OSError, RuntimeError):
+        return None
+
+
+def require_ocr_storage():
+    root = ocr_storage_root()
+    if root is None:
+        raise MediaStorageError("Private scan storage is unavailable. Please try again later.")
+    return root
+
+
+def _store_scan(rollback, files):
+    root = require_ocr_storage()
+    size = 0
+    try:
+        for kind, name in files:
+            source = Path(app.config[FOLDERS[kind]]) / name
+            target = root / kind / name
+            with source.open("rb") as src, target.open("xb") as dst:
+                rollback.callback(target.unlink, missing_ok=True)
+                copyfileobj(src, dst)
+                size += dst.tell()
+    except OSError as exc:
+        raise MediaStorageError("Could not save the scan. Please try again later.") from exc
+    return size
+
+
 def _discard_upload(url):
     if not cloudinary_helper.delete_image(url):
         app.logger.error("Could not clean up an uncommitted image upload.")
@@ -99,7 +150,11 @@ def save_history_media(kind, filename, predictions, tags):
         url = None
         linked = []
         # OCR and combined scans stay on this server, including all derivatives.
-        if "ocr" not in predictions:
+        if "ocr" in predictions and app.config["REQUIRE_CLOUD_MEDIA"]:
+            files = dict.fromkeys([(kind, filename), *_related_files(predictions)])
+            predictions["storage_bytes"] = _store_scan(rollback, files)
+            predictions["ocr_storage"] = "private_disk"
+        elif "ocr" not in predictions:
             if app.config["REQUIRE_CLOUD_MEDIA"]:
                 linked = list(dict.fromkeys(_related_files(predictions)))
             url = _upload(rollback, kind, filename)

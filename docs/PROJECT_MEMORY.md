@@ -2,13 +2,15 @@
 
 ## Current handoff
 
-**Palette storage optimized.** `palette-engine.js` and `palette.js` handle coverage, map, light/dark preview and CSS locally. Optional `POST /palette` reads the upload stream and returns colors only. No new media or ownership rows. Existing private files preserved. Verified 66 Python tests, four Node tests and desktop and emulated touch via `python -m scripts.preview_ui --palette-only`.
+**Hosted OCR** needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Verified 69 Python tests and an offline two-process restart with synthetic SQLite history, both images, PDF, second-account denial and deletion. Live mount pending.
+
+Palette map, website preview and CSS run locally. Optional `POST /palette` returns colors without saving photos. Four Node tests and desktop/touch checks passed.
 
 Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ownership tested offline. See [media guide](connections/cloudinary.md). Supabase has seven private tables with RLS. Synthetic links and rollback verified. No data migrated.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-Next, plan durable server storage for OCR, then zero-cost model hosting, deployment and hosted restart checks with two accounts. Preserve laptop data and confirm before transferring any of it.
+Next, assess zero-cost model hosting with persistent disk, then provision, deploy and verify restart with two accounts. Preserve laptop data and confirm before transferring any of it.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 

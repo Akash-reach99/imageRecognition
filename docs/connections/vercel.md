@@ -14,7 +14,7 @@ Vercel can build from GitHub. The repository supplies code. A complete installat
 
 - Compare the built Python package, request sizes, memory and processing time with [Vercel function limits](https://vercel.com/docs/functions/limitations) and the [Flask guide](https://vercel.com/docs/frameworks/backend/flask). Verify the full workload fits the chosen plan. Keep heavy inference on a suitable backend if needed.
 - Configure [Supabase](supabase.md) with a host-reachable connection and a certificate path valid on that host. Add `IMAGE_SUITE_DATABASE_URL` and a separate `SECRET_KEY` to backend environment variables. A laptop file path cannot be reused on the host.
-- Set up [persistent media](cloudinary.md), a writable `IMAGE_SUITE_MEDIA_DIR` for temporary files and [model hosting](model-hosting.md). Confirm a restart preserves every required photo.
+- Set up [Cloudinary](cloudinary.md), a writable `IMAGE_SUITE_MEDIA_DIR` for temporary files and [model hosting](model-hosting.md). Hosted OCR also needs a [private persistent volume](ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. If the runtime only offers temporary disk, run Flask on a backend with a persistent volume. Confirm a restart preserves every required photo.
 - Add [email](smtp.md) and selected provider secrets separately. Use separate test data and credentials for previews. Check that debug mode is off, HTTPS works and sign-in limits are shared across workers. Review costs before enabling any paid option.
 
 ## How to verify a future deployment

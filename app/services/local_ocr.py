@@ -5,6 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from app.services.media import track_temporary
+
 
 def _region(item, width, height):
     if not isinstance(item, dict):
@@ -107,5 +109,6 @@ def save_annotated_image(ocr, original, folder):
             width=stroke,
         )
     _draw_labels(draw, image.size, ocr["lines"], stroke)
+    track_temporary("processed", filename)
     image.save(Path(folder) / filename, quality=94)
     ocr["annotated_image_url"] = f"/processed/{filename}"

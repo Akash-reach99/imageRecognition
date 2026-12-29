@@ -37,6 +37,8 @@ class Config:
     SQLALCHEMY_DATABASE_URI = cloud_url or os.environ["DATABASE_URL"]
     CLOUD_DATABASE = bool(cloud_url)
     REQUIRE_CLOUD_MEDIA = CLOUD_DATABASE
+    # Provision this separately on persistent storage. Never create it on the runtime disk.
+    OCR_STORAGE_DIR = os.getenv("IMAGE_SUITE_OCR_DIR") if CLOUD_DATABASE else None
     if CLOUD_DATABASE:
         SQLALCHEMY_ENGINE_OPTIONS = {
             "poolclass": NullPool,

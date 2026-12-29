@@ -7,7 +7,7 @@ from flask_login import current_user, login_required
 from app import app
 from app.history_db import get_db_connection
 from app.services.media import display_name
-from app.services.storage import delete_records
+from app.services.storage import ScanStorageUnavailable, delete_records
 
 
 @app.route("/history")
@@ -125,6 +125,8 @@ def delete_selection(ids, single=False):
         return jsonify(error="Select valid history items."), 400
     try:
         deleted, size = delete_records(current_user.id, ids)
+    except ScanStorageUnavailable:
+        return jsonify(error="Scan storage unavailable. Refresh history and retry deletion."), 503
     except Exception:
         app.logger.exception("History cleanup failed")
         return jsonify(error="Cleanup incomplete. Refresh history and retry."), 500

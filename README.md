@@ -86,6 +86,7 @@ Open the [step-by-step connection guides](docs/connections/README.md) for requir
 | Image tags | Imagga key and secret |
 | Image generation | Auto uses Cloudflare FLUX, then Pollinations FLUX if unavailable. You can also select either provider, Pollinations Z-Image Turbo, or Hugging Face directly. |
 | [Cloud storage](docs/connections/cloudinary.md) | Set all three Cloudinary values for optional laptop uploads. Hosted mode requires these for non-OCR analysis, generation and server-side edits. |
+| [Private OCR storage](docs/connections/ocr-storage.md) | Hosted scans require a persistent volume at `IMAGE_SUITE_OCR_DIR`. Laptop scans keep using local storage. |
 | Read text | Tesseract.js reads English in the browser. There is no API key or AI fallback for OCR. |
 | Local processing | Palette, metadata, and local YOLO inference work without an AI API key |
 

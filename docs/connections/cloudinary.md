@@ -23,7 +23,7 @@ CLOUDINARY_API_SECRET=YOUR_API_SECRET
 | Action | Laptop | Hosted Flask |
 | --- | --- | --- |
 | Analyze without OCR | Original saved locally with optional cloud copy | Private original, detection overlay, mask and plot when produced |
-| Analyze with Read text | Local media | Server files only, even for combined scans. Selected AI tasks can still send inputs to their providers |
+| Analyze with Read text | Local media | [Private scan disk](ocr-storage.md), including combined scans. Selected AI tasks can still send inputs to their providers |
 | Generate | Optional cloud copy of result | Private result and any uploaded reference photo |
 | Server-side edits | Local output | Private output with separate ownership |
 | Browser exports and palette | Downloads stay on the device. Optional refinement returns colors without saving the photo. | Same flow. No Cloudinary upload. |

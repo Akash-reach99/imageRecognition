@@ -777,14 +777,83 @@ class AppTests(unittest.TestCase):
         with closing(get_db_connection()) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM upload_history").fetchone()[0], 0)
 
+    def scan_volume(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        for kind in ("uploads", "processed"):
+            (root / kind).mkdir()
+        self.enterContext(patch.dict(app.config, OCR_STORAGE_DIR=str(root)))
+        return root
+
     def test_hosted_ocr_keeps_original_and_annotation_off_cloudinary(self):
         store = self.hosted_media()
+        root = self.scan_volume()
+        other = self.other_client()
         word = {"text": "Test", "box": [16, 15, 90, 42]}
         scan = {"size": [120, 60], "lines": [{**word, "words": [word]}], "elapsed_ms": 5}
-        response = self.post_ocr(scan, ["ocr", "metadata"])
+        with patch("app.routes.analysis.vision.predict") as predict:
+            result = predict.return_value[0]
+            result.boxes = []
+            result.plot.side_effect = lambda save, filename: Path(filename).write_bytes(
+                self.sample_png().read()
+            )
+            response = self.post_ocr(scan, ["ocr", "metadata", "detection"])
         self.assertEqual(response.status_code, 200, response.data)
         self.assertFalse(store)
-        self.assertTrue((Path(app.config["UPLOAD_FOLDER"]) / response.json["filename"]).exists())
+        links = [
+            response.json["original_image_url"],
+            response.json["results"]["ocr"]["annotated_image_url"],
+            response.json["results"]["yolo"]["detection"]["processed_image_url"],
+        ]
+        for link in links:
+            self.assertTrue((root / link.lstrip("/")).is_file())
+            self.assertFalse((Path(app.config["UPLOAD_FOLDER"]) / Path(link).name).exists())
+            self.assert_private_image(link, other)
+        self.assertEqual(other.post("/history/delete", json={"id": 1}).status_code, 404)
+        self.assertEqual(self.client.post("/history/delete", json={"id": 1}).status_code, 200)
+        for link in links:
+            self.assertFalse((root / link.lstrip("/")).exists())
+            self.assertEqual(self.client.get(link).status_code, 404)
+
+    def test_hosted_ocr_without_disk_stops_before_processing(self):
+        store = self.hosted_media()
+        scan = {"size": [120, 60], "lines": [], "elapsed_ms": 5}
+        with patch("app.routes.analysis.analyze_with_provider") as provider:
+            response = self.post_ocr(scan, ["ocr", "gemini_description"])
+            self.assertEqual(response.status_code, 503)
+            provider.assert_not_called()
+        self.assertFalse(store)
+        self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("*.png")))
+        with closing(get_db_connection()) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM upload_history").fetchone()[0], 0)
+
+    def test_hosted_ocr_missing_volume_preserves_history_until_reconnected(self):
+        self.hosted_media()
+        root = self.scan_volume()
+        response = self.post_ocr({"size": [120, 60], "lines": [], "elapsed_ms": 5})
+        self.assertEqual(response.status_code, 200)
+        link = response.json["original_image_url"]
+        with patch.dict(app.config, OCR_STORAGE_DIR=str(root / "offline")):
+            self.assertEqual(self.client.post("/history/delete", json={"id": 1}).status_code, 503)
+        with self.client.get(link) as restored:
+            self.assertEqual(restored.status_code, 200)
+        self.assertEqual(self.client.post("/history/delete", json={"id": 1}).status_code, 200)
+        self.assertFalse(list(root.glob("*/*")))
+
+    def test_hosted_ocr_rolls_back_disk_and_database_failures(self):
+        store = self.hosted_media()
+        root = self.scan_volume()
+        word = {"text": "Test", "box": [16, 15, 90, 42]}
+        scan = {"size": [120, 60], "lines": [{**word, "words": [word]}], "elapsed_ms": 5}
+        with patch("app.services.media.copyfileobj", side_effect=OSError("disk full")):
+            self.assertEqual(self.post_ocr(scan).status_code, 503)
+        with patch("app.services.media.save_cloud_link", side_effect=RuntimeError("db failure")):
+            self.assertEqual(self.post_ocr(scan).status_code, 500)
+        self.assertFalse(store)
+        self.assertFalse(list(root.glob("*/*")))
+        self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("*.png")))
+        self.assertFalse(list(Path(app.config["PROCESSED_FOLDER"]).glob("*.jpg")))
+        with closing(get_db_connection()) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM upload_history").fetchone()[0], 0)
 
     def test_private_smoke_test_uses_unsigned_url_and_always_cleans_up(self):
         from scripts.test_cloudinary_flow import main

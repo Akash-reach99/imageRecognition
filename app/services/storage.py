@@ -6,7 +6,11 @@ from contextlib import closing
 from app import app
 from app.history_db import get_db_connection
 from app.services import cloudinary_helper
-from app.services.media import local_path, related_urls, valid_name
+from app.services.media import local_path, ocr_storage_root, related_urls, valid_name
+
+
+class ScanStorageUnavailable(OSError):
+    """Preserve ownership while the private scan volume is offline."""
 
 
 def remove_local(folder, name):
@@ -33,6 +37,8 @@ def remove_media(row, linked):
         info = json.loads(row["predictions"])
     except (ValueError, TypeError):
         info = {}
+    if info.get("ocr_storage") == "private_disk" and not ocr_storage_root():
+        raise ScanStorageUnavailable("Private scan storage is unavailable")
     filename = row["filename"]
     size = 0
     cloud_url = filename if filename.startswith("https://") else row["cloud_url"]
