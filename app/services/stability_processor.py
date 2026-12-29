@@ -105,18 +105,18 @@ def _save_image(content, folder, crop_size=None):
     return path.name
 
 
-def _generate_with_cloudflare(prompt, folder, width, height):
+def _cloudflare_image(model, **payload):
     if not CLOUDFLARE_API_TOKEN or not re.fullmatch(r"[a-fA-F0-9]{32}", CLOUDFLARE_ACCOUNT_ID):
         raise CloudflareUnavailable("Cloudflare is not configured on this server.", 503)
     url = (
         f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}"
-        "/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        f"/ai/run/@cf/black-forest-labs/{model}"
     )
     try:
         response = requests.post(
             url,
             headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
-            json={"prompt": prompt, "steps": 4},
+            **payload,
             timeout=(10, 90),
             allow_redirects=False,
         )
@@ -136,9 +136,46 @@ def _generate_with_cloudflare(prompt, folder, width, height):
         data = response.json()
         if data["success"] is not True:
             raise GenerationError("Cloudflare declined the generation request.")
-        content = base64.b64decode(data["result"]["image"], validate=True)
+        return base64.b64decode(data["result"]["image"], validate=True)
     except (ValueError, KeyError, TypeError) as exc:
         raise GenerationError("Cloudflare returned an invalid image response.") from exc
+
+
+def edit_with_cloudflare(stream, prompt):
+    """Send one small, metadata-free reference directly to Klein. Never fall back."""
+    try:
+        with Image.open(stream) as image:
+            if image.format not in ("JPEG", "PNG", "WEBP") or max(image.size) >= 512:
+                raise ValueError
+            if max(image.size) > 4 * min(image.size):
+                raise GenerationError("Choose a crop between 1:4 and 4:1 for AI editing.", 400)
+            reference = ImageOps.exif_transpose(image).convert("RGB")
+            reference.info.clear()
+            encoded = BytesIO()
+            reference.save(encoded, "PNG")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise GenerationError("Use a preview smaller than 512 pixels per side.", 400) from exc
+
+    scale = 1024 / max(reference.size)
+    width, height = (round(edge * scale / 16) * 16 for edge in reference.size)
+    content = _cloudflare_image(
+        "flux-2-klein-4b",
+        data={"prompt": prompt, "width": width, "height": height},
+        files={"input_image_0": ("preview.png", encoded.getvalue(), "image/png")},
+    )
+    try:
+        with Image.open(BytesIO(content)) as result:
+            if result.format not in ("JPEG", "PNG", "WEBP") or max(result.size) > 1920:
+                raise ValueError
+            output = BytesIO()
+            result.convert("RGB").save(output, "PNG")
+            return output.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise GenerationError("Could not read the AI edit. Your photo is unchanged.") from exc
+
+
+def _generate_with_cloudflare(prompt, folder, width, height):
+    content = _cloudflare_image("flux-1-schnell", json={"prompt": prompt, "steps": 4})
     # FLUX.1 Schnell on Workers AI returns a square. Fit without stretching.
     crop_size = (width, height) if width != height else None
     return _save_image(content, folder, crop_size)

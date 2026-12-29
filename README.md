@@ -15,7 +15,7 @@ The homepage includes a sample photo with illustrative detection labels. Switch 
 | Image analyzer | Find objects, extract text, inspect metadata and ask follow-up questions about a photo. |
 | Color palette | See where each shade appears, estimate its coverage and preview a website theme with copyable CSS. |
 | Image generator | Generate from text or a reference, choose a style and shape, then add a caption or filter locally. |
-| Photo editor | Crop, resize, remove or replace the background, and download a PNG. |
+| Photo editor | Crop, resize or replace a background. With [AI Edit](docs/connections/cloudflare.md#edit-a-photo-with-flux2-klein-4b), describe a change and compare the result before downloading a PNG. |
 | History and storage | Search by tag, download PDF reports and manage saved images. |
 
 Open **Tools** on mobile or press **Ctrl+K** on desktop. Search by task in English or Hinglish. Try **bg hatao**, **text nikalo** or **rang**. The [tool guide](docs/tool-experience.md) explains photo reuse, on-device previews and which actions upload images.

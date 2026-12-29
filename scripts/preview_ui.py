@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
@@ -245,6 +246,51 @@ def check_palette_touch(touch):
     touch.locator("#theme-status:not(:empty)").wait_for()
 
 
+def check_ai_editor(page, tmp, mobile=False):
+    """Exercise the real upload route with a synthetic result and no provider traffic."""
+    from PIL import Image
+
+    select = page.tap if mobile else page.click
+    page.goto("/edit")
+    select("[data-sample]")
+    select("[data-ratio='4:5']")
+    before = page.locator("#photo-canvas").evaluate("el => el.toDataURL()")
+    select("#ai-mode")
+    assert page.is_disabled("#ai-submit")
+    select("[data-idea]:first-child")
+    assert page.input_value("#ai-prompt")
+    page.fill("#ai-prompt", "Make it green")
+    target = Path(tmp) / "ai-result.png"
+    Image.new("RGB", (400, 500), "green").save(target)
+    if "--screens" in sys.argv:
+        page.screenshot(path=f"instance/ai-editor-{page.viewport_size['width']}.png")
+    with patch("app.routes.editor.edit_with_cloudflare", return_value=target.read_bytes()) as edit:
+        for action in ("discard", "apply"):
+            select("#ai-submit")
+            page.locator("#ai-review").wait_for(state="visible", timeout=6000)
+            assert edit.call_args.args[1] == "Make it green"
+            assert page.is_visible("#ai-preview") and not page.is_visible("#photo-canvas")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            select("#ai-before")
+            assert page.locator("#photo-canvas").evaluate("el => el.toDataURL()") == before
+            select("#ai-after")
+            select("#ai-" + action)
+            if action == "discard":
+                assert page.input_value("#ai-prompt") == "Make it green"
+                assert page.locator("#photo-canvas").evaluate("el => el.toDataURL()") == before
+        assert edit.call_count == 2
+    with page.expect_download() as saved:
+        select("#download-edited-btn")
+    with Image.open(saved.value.path()) as png:
+        assert png.size == (400, 500) and png.convert("RGB").getpixel((0, 0)) == (0, 128, 0)
+    select("#reset-photo")
+    select("[data-ratio='4:5']")
+    assert page.locator("#photo-canvas").evaluate("el => el.toDataURL()") == before
+    select("#ai-mode")
+    assert not page.input_value("#ai-prompt")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def preview():
     # Concurrent media requests need independent SQLite connections in the test server.
     with tempfile.TemporaryDirectory() as tmp:
@@ -395,6 +441,15 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
+            if "--ai-edit-only" in sys.argv:
+                page.set_viewport_size({"width": 1440, "height": 900})
+                check_ai_editor(page, tmp)
+                touch = touch_preview()
+                touch.set_viewport_size({"width": 320, "height": 680})
+                check_ai_editor(touch, tmp, mobile=True)
+                assert not errors, errors
+                print("AI editor desktop and touch checks passed")
+                return
             if "--palette-only" in sys.argv:
                 check_palette(page, tmp)
                 touch = touch_preview()

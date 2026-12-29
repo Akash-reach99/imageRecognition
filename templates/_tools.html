@@ -3,7 +3,7 @@
     ('analyzer','plane','Image analysis','Detect objects, read text and inspect photo details.'),
     ('palette_generator','flowers','Color palette','Extract ten colors and copy their hex codes.'),
     ('generate','planet','Image generation','Create an image from a prompt or a reference photo.'),
-    ('edit','headphones','Photo editor','Crop, resize or replace a background and save a PNG.')
+    ('edit','headphones','Photo editor','Describe an AI edit, crop, resize or replace a background.')
 ] %}
 <a class="suite-tool" href="{{ url_for(endpoint) if current_user.is_authenticated else url_for('login', next=url_for(endpoint)) }}">
     <div class="tool-photo {{ scene }}" aria-hidden="true">

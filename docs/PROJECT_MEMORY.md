@@ -2,7 +2,9 @@
 
 ## Current handoff
 
-**Hosted OCR** needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Verified 69 Python tests and an offline two-process restart with synthetic SQLite history, both images, PDF, second-account denial and deletion. Live mount pending.
+**AI Edit** in `edit.js` and `editor.py` sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Live synthetic recolor, 72 Python tests and desktop/touch mock checks passed.
+
+Hosted OCR needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Offline restart verified. Live mount pending.
 
 Palette map, website preview and CSS run locally. Optional `POST /palette` returns colors without saving photos. Four Node tests and desktop/touch checks passed.
 
@@ -27,7 +29,7 @@ Implement one change, test it, update memory, review for private or unrelated fi
 - Startup in `app.py` and `app/dev_server.py`. Local accounts in PostgreSQL, history in SQLite, media under `instance/`. Hosted mode uses `IMAGE_SUITE_DATABASE_URL` for accounts and history. See `app/config.py`, `app/history_db.py`, `supabase/migrations/` and [setup](connections/supabase.md). The checker alone reads `.env.supabase`. Photos are separate.
 - Feature handlers in `app/routes/`, providers in `app/services/`. UI in `templates/`, `static/js/` and `static/css/`. Shared navigation uses `_nav.html`, `_tool_finder.html` and `workspace.js`.
 - Analyzer uses `analysis.py`, `analyzer.js`, `local-ocr.js`, `ocr-layout.js` and `local_ocr.py`. Browser English OCR, selectable labeled boxes, uncertain fragments, edits and export. App saves scans. AI OCR archived and disabled by user choice. Keep AI correction design-only unless requested. Object boxes use YOLO in `vision.py`.
-- Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations with manual selection available. Captions use Groq then Gemini in auto mode. Editor supports crop, resize and backgrounds.
+- Generation uses `generation.py` and `stability_processor.py`. Auto tries Cloudflare then Pollinations. Captions use Groq then Gemini in auto mode.
 
 ## Suggested backlog in priority order
 

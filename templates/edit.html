@@ -12,13 +12,13 @@
     {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper image-tools">
         <div class="studio-title">
-            <div><h1>Photo editor</h1><p>Crop, resize or change the background of your photo.</p></div>
+            <div><h1>Photo editor</h1><p>Crop, resize, remove a background or describe an AI edit.</p></div>
             <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
         <div class="studio-columns cutout-columns" id="editor-start">
             <article id="upload-article-edit" class="controls-card">
                 <h2>Your photo</h2>
-                <p class="fine">Crop and resize on your device. Only background removal uploads your photo.</p>
+                <p class="fine">Crop and resize on your device. Background removal uses the app server. AI Edit sends your preview and prompt to Cloudflare.</p>
                 {{ picker() }}
                 <div id="open-error" role="alert" class="studio-error" hidden></div>
             </article>
@@ -41,6 +41,11 @@
                 </div>
                 <div class="editor-surface">
                     <canvas id="photo-canvas" tabindex="0" aria-label="Photo preview" aria-describedby="move-hint"></canvas>
+                    <img id="ai-preview" alt="Proposed AI edit" hidden>
+                </div>
+                <div class="mode-tabs" id="ai-comparison" role="group" aria-label="Compare the edit" hidden>
+                    <button id="ai-before" aria-pressed="false">Before</button>
+                    <button id="ai-after" aria-pressed="true">After</button>
                 </div>
                 <div class="stage-title preview-caption">
                     <small id="move-hint">Pick a crop or zoom in to reframe.</small>
@@ -48,6 +53,11 @@
                 </div>
             </article>
             <article class="edit-settings">
+                <div class="mode-tabs" id="editing-modes" role="group" aria-label="Editing tools">
+                    <button id="adjust-mode" aria-pressed="true" aria-controls="adjust-tools"><i class="fa-solid fa-sliders"></i> Adjust</button>
+                    <button id="ai-mode" aria-pressed="false" aria-controls="ai-tools"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Edit</button>
+                </div>
+                <div id="adjust-tools">
                 <div class="stage-title">
                     <h2>Crop &amp; resize</h2>
                     <button class="text-action" id="reset-photo">Reset edits</button>
@@ -79,8 +89,31 @@
                         <button class="text-action" id="restore-bg">Restore original background</button>
                     </div>
                 </section>
-                <div id="error-message" role="alert" class="studio-error" hidden></div>
                 <button id="download-edited-btn" class="primary-image"><i class="fa-solid fa-download"></i> Download PNG</button>
+                </div>
+                <section id="ai-tools" hidden>
+                    <form id="ai-form">
+                        <label for="ai-prompt">What should change?</label>
+                        <textarea id="ai-prompt" rows="4" maxlength="600" required placeholder="Change the car to deep blue. Keep the mountains and lighting the same."></textarea>
+                        <div class="edit-ideas" aria-label="Prompt ideas" role="group">
+                            <button type="button" data-idea="Light the scene with warm golden hour sunlight and natural shadows. Keep the subject and framing unchanged.">Golden hour</button>
+                            <button type="button" data-idea="Replace the background with a clean white studio backdrop. Keep the subject and add a soft contact shadow.">Studio background</button>
+                            <button type="button" data-idea="Turn this photo into a delicate watercolor painting on textured paper, keeping the composition.">Watercolor</button>
+                        </div>
+                        <p class="fine">Cloudflare FLUX.2 Klein receives a small copy of the visible crop and your prompt. Uses shared daily AI quota.</p>
+                        <button id="ai-submit" class="primary-image" disabled><i class="fa-solid fa-wand-magic-sparkles"></i> Preview AI edit</button>
+                    </form>
+                    <div id="ai-review" hidden>
+                        <h2>Review your edit</h2>
+                        <p class="fine">Compare details before applying. AI may change faces, text or other parts of your photo.</p>
+                        <div class="output-actions">
+                            <button class="soft-action" id="ai-discard">Discard</button>
+                            <button class="primary-image" id="ai-apply">Use edit</button>
+                        </div>
+                    </div>
+                    <p class="fine" id="ai-status" role="status"></p>
+                </section>
+                <div id="error-message" role="alert" class="studio-error" hidden></div>
             </article>
         </div>
     </main>

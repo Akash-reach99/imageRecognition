@@ -36,7 +36,7 @@ body .image-tools .studio-columns :is(#upload-article-edit,#edit-results-section
 .image-tools .stage-title .fine { margin:0 }
 .image-tools .mode-tabs { display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:5px; background:var(--tint); border-radius:14px; margin-bottom:12px }
 .image-tools .mode-tabs button { background:transparent; border:0; padding:8px; color:var(--soft); font-size:.94rem; width:100% }
-.image-tools .mode-tabs [aria-selected=true] { color:var(--brand); background:var(--panel); box-shadow:0 2px 6px #15285612 }
+.image-tools .mode-tabs :is([aria-selected=true],[aria-pressed=true]) { color:var(--brand); background:var(--panel); box-shadow:0 2px 6px #15285612 }
 .image-tools button.text-action,.image-tools a.text-action,.image-tools .result-links a {
     width:auto; display:inline-flex; align-items:center; gap:4px; padding:6px 0;
     font-size:.86rem; color:var(--brand); border:none; background:none; min-height:42px;
@@ -139,7 +139,7 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
     background:var(--paper); display:grid; place-items:center; border-radius:14px;
     padding:16px; height:clamp(320px,54vh,590px); grid-template:minmax(0,1fr) / minmax(0,1fr);
 }
-.editor-surface canvas {
+.editor-surface :is(canvas,#ai-preview) {
     display:block; width:auto; height:auto; max-width:100%; max-height:100%;
     background:repeating-conic-gradient(#e8ecf3 0 25%,#fff 0 50%) 0 0/20px 20px;
     box-shadow:0 4px 16px #10142a14; border-radius:2px;
@@ -187,6 +187,17 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
 .swatches :is([aria-pressed=true],.selected,:focus-within)::before { outline:2px solid var(--brand); outline-offset:3px }
 .image-tools #custom-fill { position:absolute; margin:0; opacity:0; cursor:pointer; inset:0; width:100%; height:100% }
 .image-tools .editor-workbench[inert] { cursor:progress }
+.image-tools #ai-comparison { margin:10px 0 0 }
+.image-tools #ai-tools { margin:16px 0 0 }
+.image-tools #ai-prompt { resize:vertical; min-height:108px; font-size:1rem }
+.image-tools .edit-ideas { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px }
+.image-tools .edit-ideas button {
+    width:auto; padding:6px 10px; font-size:.8rem; color:var(--brand);
+    background:var(--tint); border:1px solid transparent; border-radius:20px;
+}
+.image-tools .edit-ideas button:hover { border-color:var(--brand) }
+.image-tools #ai-status:empty { display:none }
+.image-tools .edit-settings textarea { scroll-margin-top:calc(27vh + 200px) }
 @media (max-width:860px) {
     .editor-surface { height:clamp(195px,34vh,380px); padding:8px }
     .image-tools .editor-workbench .stage-title { margin-bottom:6px }

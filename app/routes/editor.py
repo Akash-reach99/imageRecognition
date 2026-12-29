@@ -2,7 +2,7 @@ import os
 import uuid
 from tempfile import TemporaryDirectory
 
-from flask import jsonify, request
+from flask import Response, jsonify, request
 from flask_login import login_required
 from werkzeug.exceptions import HTTPException, NotFound
 
@@ -10,6 +10,22 @@ from app import app
 from app.images import valid_upload
 from app.services import image_editor_processor
 from app.services.media import register_standalone, request_path, require_media_storage
+from app.services.stability_processor import GenerationError, edit_with_cloudflare
+
+
+@app.post("/edit/ai")
+@login_required
+def edit_ai():
+    prompt = request.form.get("prompt", "").strip()
+    if not 1 <= len(prompt) <= 600:
+        return jsonify(error="Describe your edit in 1 to 600 characters."), 400
+    file = request.files.get("file")
+    if not file:
+        return jsonify(error="Choose a photo to edit."), 400
+    try:
+        return Response(edit_with_cloudflare(file.stream, prompt), mimetype="image/png")
+    except GenerationError as exc:
+        return jsonify(error=str(exc)), exc.status
 
 
 @app.route("/edit/spotlight", methods=["POST"])

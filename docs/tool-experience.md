@@ -38,7 +38,8 @@ The previous AI OCR route is archived in `docs/archive/ai-ocr.py.txt` for refere
 - Under **More options**, give the result a name or enable AI tags. The default tags use local prompt keywords. The original generation is saved to History. **Quick edit** previews filters and a caption on your device. Tap the preview to move the caption and choose **Save PNG** to keep the changes.
 - Open **Edit** and choose a photo or **Try sample**. Pick a crop shape, zoom in and drag the photo to reframe it. Arrow keys move the crop and Shift with an arrow key moves it one source pixel. Choosing another shape resets zoom, framing and export size.
 - Set either width or height in pixels. The other dimension follows the crop ratio. The editor limits PNGs to 16 megapixels and 8,192 pixels per side to keep browser memory use manageable. Check the output dimensions before downloading. Animated images export as a still.
-- **Remove background** sends the original to the app server. Choose transparent, a preset or a custom color. **Restore original background** keeps the crop. **Reset edits** restores the original framing and background. **Download PNG** saves the current edit to your device.
+- **Remove background** sends the current source to the app server. Choose transparent, a preset or a custom color. **Restore original background** keeps the crop. **Reset edits** restores the initial photo, framing and background. **Download PNG** saves the current edit to your device.
+- **AI Edit** uses the visible crop. Describe a change, then choose **Preview AI edit**. Compare **Before** and **After**. **Discard** keeps your earlier work and prompt. **Use edit** starts a new crop at the result's resolution. Return to **Adjust** to resize and download the PNG.
 
 ## Where the photo goes
 
@@ -48,7 +49,8 @@ The previous AI OCR route is archived in `docs/archive/ai-ocr.py.txt` for refere
 | Camera | A touch device can offer its camera through the browser's image picker. Available options depend on the device and browser. |
 | Recent | Loads up to four analyzed or generated photos from the signed-in account through protected image routes. A missing file can appear as unavailable. |
 | Instant palette | The browser samples a smaller copy, groups similar colors and shows up to ten distinct shades. Tap the picture to sample the original image. No upload is needed for a local photo. |
-| Refine on server | Uploads the file to the app for a separate clustering pass. Results can differ from the instant preview. The server registers the upload as private media. |
+| Refine on server | Uploads the file to the app for a separate clustering pass. The app keeps no copy. |
+| Preview AI edit | Sends the prompt and a reduced preview to [Cloudflare](connections/cloudflare.md). No automatic backup provider or history entry. |
 | Get name | Sends the chosen hex code for AI naming. |
 | Analyze photo | Uploads to the app and saves analysis history. Cloud storage may be enabled for tasks without OCR. Descriptions, automatic tags and follow-up questions can also send the image to an external provider. **File info** and **Objects** run on the app server without an external AI request. |
 | Change tasks | Keeps the current photo selected. Submitting again starts a new analysis and can create another history entry. |

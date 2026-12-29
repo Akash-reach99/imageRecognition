@@ -13,8 +13,14 @@
     const download = get('download-edited-btn');
     const error = get('error-message');
     const split = get('split');
+    const prompt = get('ai-prompt');
+    const submit = get('ai-submit');
+    const preview = get('ai-preview');
+    const status = get('ai-status');
+    const form = get('ai-form');
     const clamp = (value, max) => Math.max(0, Math.min(max, value));
     let file, source, cutout, fill, shape, frame, drag;
+    let original, proposal;
     const maxPixels = 16_000_000;
     const maxEdge = 8192;
 
@@ -128,7 +134,7 @@
         remove.hidden = color !== null;
         get('background-options').hidden = color === null;
         get('bg-status').textContent = color === null
-            ? (cutout ? 'Reuse your cutout without another upload.' : 'Sends the original to the app server for a cutout.')
+            ? (cutout ? 'Reuse your cutout without another upload.' : 'Sends the current source photo to the app server for a cutout.')
             : (color ? 'PNG background · ' + color.toUpperCase() : 'Transparent PNG · Choose a color to fill it.');
         swatches.forEach(button => button.setAttribute('aria-pressed', button.dataset.fill === color));
         custom.parentElement.classList.toggle('selected', !!color && !swatches.some(b => b.dataset.fill === color));
@@ -160,12 +166,128 @@
         }
     };
 
+    function chooseMode(ai) {
+        get('ai-mode').setAttribute('aria-pressed', ai);
+        get('adjust-mode').setAttribute('aria-pressed', !ai);
+        get('adjust-tools').hidden = ai;
+        get('ai-tools').hidden = !ai;
+        message(!ai && download.disabled ? 'Check your export dimensions.' : '');
+        status.textContent = '';
+    }
+    get('adjust-mode').onclick = () => chooseMode(false);
+    get('ai-mode').onclick = () => chooseMode(true);
+    prompt.oninput = () => { submit.disabled = !prompt.value.trim(); };
+    for (const idea of form.querySelectorAll('[data-idea]')) {
+        idea.onclick = () => {
+            prompt.value = idea.dataset.idea;
+            prompt.oninput();
+            prompt.focus();
+        };
+    }
+
+    function compare(after) {
+        canvas.hidden = after;
+        preview.hidden = !after;
+        get('ai-before').setAttribute('aria-pressed', !after);
+        get('ai-after').setAttribute('aria-pressed', after);
+        get('preview-heading').textContent = after ? 'AI preview' : (proposal ? 'Before' : 'Preview');
+    }
+    function review(active) {
+        form.hidden = active;
+        get('editing-modes').hidden = active;
+        get('ai-review').hidden = !active;
+        get('ai-comparison').hidden = !active;
+        get('move-hint').parentElement.hidden = active;
+        canvas.inert = active;
+        compare(active);
+    }
+    function clearProposal() {
+        if (proposal) URL.revokeObjectURL(proposal.url);
+        proposal = null;
+        preview.removeAttribute('src');
+        status.textContent = '';
+        review(false);
+    }
+    get('ai-before').onclick = () => compare(false);
+    get('ai-after').onclick = () => compare(true);
+    get('ai-discard').onclick = () => {
+        clearProposal();
+        prompt.focus();
+    };
+    get('ai-apply').onclick = () => {
+        source = proposal.image;
+        file = new File([proposal.blob], 'ai-edit.png', {type:'image/png'});
+        cutout = null;
+        reset();
+        get('preview-heading').focus({preventScroll:true});
+    };
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (submit.disabled || proposal) return;
+        message();
+        editor.inert = true;
+        submit.disabled = true;
+        status.textContent = 'Editing with Cloudflare… This may take a minute.';
+        const input = document.createElement('canvas');
+        try {
+            // Render only the visible crop, without the original filename or photo metadata.
+            const scale = Math.min(1, 496 / Math.max(frame.w, frame.h));
+            input.width = Math.max(1, Math.round(frame.w * scale));
+            input.height = Math.max(1, Math.round(frame.h * scale));
+            paint(input);
+            const ctx = input.getContext('2d');
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, input.width, input.height);
+            const image = await new Promise(resolve => input.toBlob(resolve, 'image/png'));
+            if (!image) throw Error();
+            const body = new FormData();
+            body.append('file', image, 'preview.png');
+            body.append('prompt', prompt.value.trim());
+            const response = await fetch('/edit/ai', {method:'POST', body, redirect:'error'});
+            if (!response.ok) {
+                const data = await response.json();
+                status.textContent = '';
+                message(data.error || 'Could not edit the photo. Try again.');
+                return;
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            proposal = {blob, url, image:new Image()};
+            proposal.image.src = preview.src = url;
+            await Promise.all([proposal.image.decode(), preview.decode()]);
+            review(true);
+            status.textContent = preview.naturalWidth + ' × ' + preview.naturalHeight + ' px · Download after applying to save a copy.';
+        } catch {
+            clearProposal();
+            message('Could not preview the edit. Your photo is unchanged. Check your connection and try again.');
+        } finally {
+            editor.inert = false;
+            prompt.oninput();
+            if (proposal) {
+                get('ai-after').focus({preventScroll:true});
+                editor.scrollIntoView({block:'start'});
+            }
+        }
+    };
+
     function reset() {
+        clearProposal();
+        prompt.value = '';
+        prompt.oninput();
+        chooseMode(false);
         fill = null;
         crop(shapes[0]);
         background(null);
     }
-    get('reset-photo').onclick = reset;
+    get('reset-photo').onclick = () => {
+        if (source !== original.image) {
+            source = original.image;
+            file = original.file;
+            cutout = null;
+        }
+        reset();
+    };
     const picker = attachPhotoPicker(async (selected, url) => {
         start.inert = true;
         get('open-error').hidden = true;
@@ -175,6 +297,7 @@
             await image.decode();
             source = image;
             file = selected;
+            original = {image, file};
             cutout = null;
             reset();
             editor.hidden = false;
@@ -191,7 +314,8 @@
     });
     get('start-over-edit-btn').onclick = () => {
         picker.clear();
-        file = source = cutout = frame = null;
+        clearProposal();
+        original = file = source = cutout = frame = null;
         canvas.width = canvas.height = 1;
         editor.hidden = true;
         start.hidden = false;

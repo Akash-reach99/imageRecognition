@@ -10,7 +10,7 @@ from flask import flash, jsonify, render_template, request, session
 
 from app import app
 
-_limits = {"login": 12, "register": 5, "verify_registration": 5, "verify_otp": 5}
+_limits = {"login": 12, "register": 5, "verify_registration": 5, "verify_otp": 5, "edit_ai": 5}
 _attempts = {}
 _lock = Lock()
 _forms = {
@@ -57,6 +57,11 @@ def protect_requests():
     session.pop("otp_user_id", None)
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
+    if request.endpoint == "edit_ai":
+        # Limit the preview before the CSRF form fallback can parse the upload.
+        request.max_content_length = min(app.config["MAX_CONTENT_LENGTH"], 1024 * 1024)
+        if (request.content_length or 0) > request.max_content_length:
+            return _blocked("AI edit previews must fit within 1 MB.", 413)
     provided = request.headers.get("X-CSRF-Token") or request.form.get("_csrf", "")
     expected = session.get("_csrf")
     if not expected or not provided.isascii() or not secrets.compare_digest(expected, provided):

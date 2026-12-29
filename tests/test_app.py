@@ -335,6 +335,62 @@ class AppTests(unittest.TestCase):
         poll.return_value.content = sample.getvalue()
         return cf, poll
 
+    def test_ai_edit_sends_only_one_small_reference_and_returns_private_png(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        folder = Path(app.config["PROCESSED_FOLDER"])
+        before = set(folder.iterdir())
+        data = {"file": (self.sample_png((480, 320)), "personal.png"), "prompt": "  Blue sky  "}
+        response = self.client.post("/edit/ai", data=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "image/png")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        with Image.open(io.BytesIO(response.data)) as result:
+            self.assertEqual(result.format, "PNG")
+        cf.assert_called_once()
+        self.assertTrue(cf.call_args.args[0].endswith("/@cf/black-forest-labs/flux-2-klein-4b"))
+        args = cf.call_args.kwargs
+        self.assertEqual(args["data"], {"prompt": "Blue sky", "width": 1024, "height": 688})
+        self.assertFalse(args["allow_redirects"])
+        name, content, mime = args["files"]["input_image_0"]
+        self.assertEqual((name, mime), ("preview.png", "image/png"))
+        with Image.open(io.BytesIO(content)) as reference:
+            self.assertEqual(reference.size, (480, 320))
+            self.assertEqual(reference.getpixel((1, 1)), (255, 0, 0))
+        poll.assert_not_called()
+        cloudinary_helper.upload_image.assert_not_called()
+        self.assertEqual(set(folder.iterdir()), before)
+
+    def test_ai_edit_rejects_invalid_inputs_before_inference(self):
+        cf, _ = self.mock_image_providers()
+        self.assertEqual(self.client.post("/edit/ai").status_code, 302)
+        self.sign_in()
+        large = self.client.post("/edit/ai", data=b"x" * (1024 * 1024 + 1))
+        self.assertEqual(large.status_code, 413)
+        for prompt, stream in [
+            ("  ", self.sample_png()),
+            ("a" * 601, self.sample_png()),
+            ("Blue sky", io.BytesIO(b"broken")),
+            ("Blue sky", self.sample_png((512, 320))),
+        ]:
+            data = {"prompt": prompt, "file": (stream, "photo.png")}
+            self.assertEqual(self.client.post("/edit/ai", data=data).status_code, 400)
+        cf.assert_not_called()
+
+    def test_ai_edit_errors_never_send_a_photo_to_backup(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        for status, expected in [(429, 429), (401, 503), (500, 503), (200, 502), (403, 422)]:
+            cf.return_value.status_code = status
+            cf.return_value.json.return_value = {"success": True, "result": {"image": "YmFk"}}
+            data = {"prompt": "personal prompt", "file": (self.sample_png(), "photo.png")}
+            result = self.client.post("/edit/ai", data=data)
+            self.assertEqual(result.status_code, expected)
+            self.assertNotIn("personal prompt", result.json["error"])
+            self.assertNotIn("dummy-cf", result.json["error"])
+        self.assertEqual(self.client.post("/edit/ai").status_code, 429)
+        poll.assert_not_called()
+
     def test_cloudflare_default_and_manual_sizes(self):
         self.sign_in()
         cf, poll = self.mock_image_providers()
