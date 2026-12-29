@@ -17,7 +17,7 @@
 | Generate an image | [Cloudflare](cloudflare.md) → [Pollinations](pollinations.md) | Automatic order when the first provider is unavailable |
 | Choose an alternative generator | [Hugging Face](hugging-face.md) | Manual selection |
 | Get photo keywords | [Imagga](imagga.md) | Optional Analyzer task |
-| Run OCR, detection and background removal | [Model hosting](model-hosting.md) | Browser and local processing work differently. Hosted inference pending |
+| Choose a host for image processing | [Model hosting](model-hosting.md) | Local CPU benchmark and five hosting options. Server test pending |
 | Publish the site | [Vercel](vercel.md) | Import steps documented. Full deployment pending |
 
 ## Where data goes

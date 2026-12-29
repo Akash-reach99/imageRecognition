@@ -10,7 +10,7 @@ Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ow
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-Next, assess zero-cost model hosting with persistent disk, then provision, deploy and verify restart with two accounts. Preserve laptop data and confirm before transferring any of it.
+[Model hosting](connections/model-hosting.md) compared five providers. Local two-thread peak 1,530 MiB. Next check the existing server or Oracle Always Free A1, verify Linux dependencies, deploy and test restart with two accounts. No host provisioned. Confirm before transferring laptop data.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 
