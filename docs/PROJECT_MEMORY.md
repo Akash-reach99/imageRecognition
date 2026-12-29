@@ -2,13 +2,13 @@
 
 ## Current handoff
 
-**Palette upgraded.** `palette-engine.js` shares sampled pixel assignments between coverage and map. `palette.js` updates the light/dark website preview and exports CSS. These run locally. Server refinement remains optional. Verified 65 Python tests, four Node tests and Edge desktop and emulated touch via `python -m scripts.preview_ui --palette-only`.
+**Palette storage optimized.** `palette-engine.js` and `palette.js` handle coverage, map, light/dark preview and CSS locally. Optional `POST /palette` reads the upload stream and returns colors only. No new media or ownership rows. Existing private files preserved. Verified 66 Python tests, four Node tests and desktop and emulated touch via `python -m scripts.preview_ui --palette-only`.
 
 Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ownership tested offline. See [media guide](connections/cloudinary.md). Supabase has seven private tables with RLS. Synthetic links and rollback verified. No data migrated.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-Next, plan durable server storage for OCR and palette, then zero-cost model hosting, deployment and hosted restart checks with two accounts. Preserve laptop data and confirm before transferring any of it.
+Next, plan durable server storage for OCR, then zero-cost model hosting, deployment and hosted restart checks with two accounts. Preserve laptop data and confirm before transferring any of it.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 

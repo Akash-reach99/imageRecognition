@@ -26,7 +26,7 @@ CLOUDINARY_API_SECRET=YOUR_API_SECRET
 | Analyze with Read text | Local media | Server files only, even for combined scans. Selected AI tasks can still send inputs to their providers |
 | Generate | Optional cloud copy of result | Private result and any uploaded reference photo |
 | Server-side edits | Local output | Private output with separate ownership |
-| Browser exports and palette | Browser downloads or server files | Same flow. No automatic Cloudinary copy |
+| Browser exports and palette | Downloads stay on the device. Optional refinement returns colors without saving the photo. | Same flow. No Cloudinary upload. |
 
 Hosted mode activates with `IMAGE_SUITE_DATABASE_URL`. Flask uploads with Cloudinary's [authenticated delivery type](https://cloudinary.com/documentation/control_access_to_media). Primary links live in `cloud_assets`, related links in `history_media` and server edits in `standalone_media.cloud_url`. The app checks ownership and retrieves image bytes on the server. Signed download links stay out of browser responses.
 
@@ -55,6 +55,6 @@ The Flask storage helper uploaded one synthetic 200 × 200 PNG as an authenticat
 
 The live run added two checks to the standard script. It compared every decoded RGB pixel with the original test color and used the Cloudinary Admin API to look up the same public ID with delivery type `authenticated` after cleanup. An unsigned denial alone cannot confirm deletion because an existing private image also denies that request.
 
-**Before public deployment**, complete steps 3–5 on the hosted app and provision persistent private disk space for OCR and any server palette files that must survive restarts. The two-account access check has passed in offline tests.
+**Before public deployment**, complete steps 3–5 on the hosted app and provision persistent private disk space for OCR. The two-account access check has passed in offline tests.
 
 [Upload code](../../app/services/cloudinary_helper.py) · [Owner checks](../../app/services/media.py) · [Cloudinary access controls](https://cloudinary.com/documentation/control_access_to_media)

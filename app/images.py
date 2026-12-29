@@ -88,43 +88,33 @@ def get_exif_data(image_path):
     return metadata_output
 
 
-def get_color_palette(image_path, num_colors=10, resize_dim=256):
+def get_color_palette(image_stream, num_colors=10, resize_dim=256):
     try:
-        image = cv2.imread(image_path)
+        image = cv2.imdecode(np.frombuffer(image_stream.read(), dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
-            print(f"[ERROR] Palette: Failed to read image file: {image_path}")
             return []
 
         height, width = image.shape[:2]
         if max(height, width) > resize_dim:
-            if height > width:
-                scale = resize_dim / height
-                new_height = resize_dim
-                new_width = int(width * scale)
-            else:
-                scale = resize_dim / width
-                new_width = resize_dim
-                new_height = int(height * scale)
-            image = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
-            if image is None:
-                print(f"[ERROR] Palette: Failed to resize image: {image_path}")
-                return []
+            scale = resize_dim / max(height, width)
+            size = max(1, int(width * scale)), max(1, int(height * scale))
+            image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+
+        if image.shape[:2] == (1, 1):
+            b, g, r = image[0, 0]
+            return [f"#{r:02x}{g:02x}{b:02x}"]
 
         image_lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
         pixels = image_lab.reshape((-1, 3))
-        if pixels.shape[0] == 0:
-            print(f"[ERROR] Palette: No pixels found after reshaping image: {image_path}")
-            return []
         pixels = np.float32(pixels)
 
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 10, 1.0)
         attempts = 10
         compactness, labels, centers_lab = cv2.kmeans(
-            pixels, num_colors, None, criteria, attempts, cv2.KMEANS_PP_CENTERS
+            pixels, min(num_colors, len(pixels)), None, criteria, attempts, cv2.KMEANS_PP_CENTERS
         )
 
         if centers_lab is None or len(centers_lab) == 0:
-            print(f"[ERROR] Palette: K-Means failed to find centers for image: {image_path}")
             return []
 
         centers_lab_uint8 = np.uint8(centers_lab)
@@ -140,8 +130,8 @@ def get_color_palette(image_path, num_colors=10, resize_dim=256):
 
         return hex_palette
 
-    except Exception as e:
-        print(f"[ERROR] Could not generate color palette for {image_path}: {e}")
+    except (cv2.error, ValueError, OSError):
+        app.logger.warning("Could not extract colors from the uploaded image.")
         return []
 
 

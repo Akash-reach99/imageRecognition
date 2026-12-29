@@ -3,6 +3,8 @@
     const engine = window.PaletteEngine;
     const preview = find('#image-preview');
     const submit = find('#palette-submit-btn');
+    const refineNote = find('#refine-note');
+    const refineHint = refineNote.textContent;
     const status = find('.palette-status');
     const lookup = find('#color-name-input');
     const nameButton = find('#color-name-btn');
@@ -207,7 +209,7 @@
         find('.palette-intro').hidden = false;
         for (const el of document.querySelectorAll('#results-container,#map-tools,#refine-tools,#export-tools,#website-theme')) el.hidden = true;
         status.textContent = 'Finding colors…';
-        find('#refine-note').textContent = 'Optional. Uploads the photo for a second palette.';
+        refineNote.textContent = refineHint;
         try {
             await preview.decode();
             if (request !== version) return;
@@ -284,17 +286,16 @@
         const form = new FormData();
         form.append('file',currentFile);
         submit.disabled = true;
-        const note = find('#refine-note');
-        note.textContent = 'Refining colors…';
+        refineNote.textContent = 'Refining colors…';
         try {
             const response = await fetch('/palette',{method:'POST',body:form});
             const data = await response.json();
             if (request !== version) return;
             if (!response.ok || !data.palette?.length) throw Error();
             applyPalette(data.palette.map(code => code.toUpperCase()));
-            note.textContent = 'Server colors applied. Select a shade above to explore.';
+            refineNote.textContent = 'Server colors applied. Select a shade above to explore.';
         } catch {
-            if (request === version) note.textContent = 'Server unavailable. Your current palette is still here.';
+            if (request === version) refineNote.textContent = 'Could not refine colors. Your current palette is still here.';
         } finally {
             if (request === version) submit.disabled = false;
         }

@@ -292,19 +292,24 @@ class AppTests(unittest.TestCase):
         with self.client.get("/static/js/suite.js") as response:
             self.assertEqual(response.status_code, 200)
 
-    def test_palette_and_editor_are_private(self):
+    def test_legacy_palette_and_editor_are_private(self):
         self.sign_in()
         other = self.other_client()
-        for endpoint, key in [("/palette", "image_url"), ("/edit/filter", "processed_image_url")]:
-            stream = io.BytesIO()
-            Image.new("RGB", (16, 16)).save(stream, "PNG")
-            stream.seek(0)
-            with patch(
-                "app.routes.editor.image_editor_processor.apply_filter",
-                return_value=Image.new("RGB", (16, 16)),
-            ):
-                response = self.client.post(endpoint, data={"file": (stream, "example.png")})
-            self.assert_private_image(response.json[key], other)
+        image = Image.new("RGB", (16, 16))
+        image.save(Path(app.config["UPLOAD_FOLDER"]) / "temp_palette_old.png")
+        with closing(get_db_connection()) as conn, conn:
+            conn.execute(
+                "INSERT INTO standalone_media(folder,filename,user_id) "
+                "VALUES('uploads','temp_palette_old.png',1)"
+            )
+        self.assert_private_image("/uploads/temp_palette_old.png", other)
+
+        stream = io.BytesIO()
+        image.save(stream, "PNG")
+        stream.seek(0)
+        with patch("app.routes.editor.image_editor_processor.apply_filter", return_value=image):
+            response = self.client.post("/edit/filter", data={"file": (stream, "example.png")})
+        self.assert_private_image(response.json["processed_image_url"], other)
 
     def mock_image_providers(self):
         self.enterContext(
@@ -651,9 +656,9 @@ class AppTests(unittest.TestCase):
         return store
 
     @staticmethod
-    def sample_png():
+    def sample_png(size=(48, 24)):
         stream = io.BytesIO()
-        Image.new("RGB", (48, 24), "red").save(stream, "PNG")
+        Image.new("RGB", size, "red").save(stream, "PNG")
         stream.seek(0)
         return stream
 
@@ -826,6 +831,32 @@ class AppTests(unittest.TestCase):
             self.client.post("/palette", data={"file": (io.BytesIO(b"x"), "bad.txt")}).status_code,
             400,
         )
+
+    def test_palette_refinement_keeps_no_media(self):
+        self.sign_in()
+        folder = Path(app.config["UPLOAD_FOLDER"])
+        existing = folder / "temp_palette_old.png"
+        existing.write_bytes(b"unchanged")
+        before = set(folder.iterdir())
+        upload = self.enterContext(patch.object(cloudinary_helper, "upload_image"))
+        for hosted in (False, True):
+            with self.subTest(hosted=hosted), patch.dict(app.config, REQUIRE_CLOUD_MEDIA=hosted):
+                for size in [(1, 1), (2, 3), (600, 1), (32, 32)]:
+                    data = {"file": (self.sample_png(size), "test.png")}
+                    result = self.client.post("/palette", data=data)
+                    self.assertEqual(result.status_code, 200)
+                    self.assertEqual(set(result.json), {"palette"})
+                    self.assertTrue(result.json["palette"])
+                with patch("app.images.cv2.imdecode", return_value=None):
+                    data = {"file": (self.sample_png(), "fail.png")}
+                    self.assertEqual(self.client.post("/palette", data=data).status_code, 422)
+                self.assertEqual(set(folder.iterdir()), before)
+                self.assertEqual(existing.read_bytes(), b"unchanged")
+                with closing(get_db_connection()) as conn:
+                    for table in ("standalone_media", "upload_history"):
+                        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                        self.assertEqual(count, 0)
+        upload.assert_not_called()
 
     def test_model_reuse(self):
         from unittest.mock import MagicMock

@@ -28,6 +28,7 @@
 ## Which provider receives my picture?
 
 - **Analyze** sends the image to Flask. For OCR alone, clear all other tasks, including **AI description**, and select **Read text**. This skips automatic Cloudinary upload and external AI analysis. The app still saves the scan and results to its own history.
+- **Palette** runs on your device. **Refine on server** sends the photo to Flask for one request. Flask returns colors without adding the photo to media storage, history or Cloudinary.
 - **Generate with a reference** uses [Groq](groq.md) or [Gemini](gemini.md) to describe the reference when needed. The selected image generator receives the resulting text prompt. A plain text prompt skips the reference step.
 - **Ask AI to tag the result** can send the generated image to Groq and then Gemini. This [tagging function](../../app/routes/generation.py) has its own provider order. Leave the option off to use prompt keywords.
 
