@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Verified isolated import, upload exclusions, Linux wheel sizes and desktop/touch UI. Four preview tests passed. Private local import file verified with a read-only Supabase transaction pooler connection and temporary CA. Import screen showed `main`. First deploy targets Production even from a preview branch. Confirm release scope, commit and environment before deploying. Vercel login, upload and build pending.
+**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Four preview tests passed. Verified Supabase pooler read access locally with temporary CA. Flask project linked via CLI. Three sensitive variables verified in Preview only. No deployments or Git integration. First deploy targets Production even from a preview branch. Confirm first release scope and access before connecting Git or deploying. Hosted build, email, media and AI settings pending.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

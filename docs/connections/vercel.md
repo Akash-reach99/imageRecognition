@@ -1,6 +1,6 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **Preview branch prepared. Vercel build and deployment pending.**
+[All connections](README.md) · **Flask project created and linked locally. Git integration and first deployment pending.**
 
 The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
 
@@ -10,7 +10,21 @@ The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flas
 
 Direct requests for unavailable analysis tasks stop before contacting any AI provider. The browser still needs a signed-in user for private tools. Use synthetic images and isolated accounts in a preview.
 
-## Import the code
+## Connect the project
+
+The existing project has no deployments. Use it directly and close any old **New Project** form. A CLI link selects the project for this folder. Git integration is a separate step that can trigger builds. Keep it disconnected until the first release and preview access have been reviewed.
+
+To reconnect a Windows checkout, use PowerShell in the repository root. Enter the team slug from the dashboard when prompted. Skip login if already signed in.
+
+```powershell
+npx.cmd vercel login
+$team = Read-Host "Vercel team slug"
+npx.cmd vercel project ls --scope $team
+npx.cmd vercel link --scope $team --project image-recognition --yes
+git check-ignore .env.local .vercel/project.json
+```
+
+The link may create a local `.env.local` with a Vercel token. Keep it and the `.vercel` directory private. Do not import these files into the dashboard.
 
 1. In the [Vercel dashboard](https://vercel.com/dashboard), choose the intended team and look for the existing project first. Under **Settings → Git**, verify the repository is `Akash-reach99/imageRecognition` and check which branch deploys to production. Seeing the GitHub import form alone does not confirm a project exists.
 2. If missing, review [Import Git Repository](https://vercel.com/new) for that repo. Check project name, root directory `./`, **Flask** preset and default build and output settings. Avoid duplicating an existing project.
@@ -18,6 +32,8 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 4. Once the project has a deployment, a push to a non-production branch normally creates a Preview. Check the actual target and commit in **Deployments**. A failed first deployment also counts while it remains in the project.
 
 ## Preview environment
+
+The three required variables below were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder. A hosted connection test is still pending.
 
 For subsequent preview builds, add individual values under **Environment Variables** for **Preview**. Preview-only settings are unavailable to the first deployment. Keep test credentials separate from production credentials. Never upload the laptop's entire environment file.
 
