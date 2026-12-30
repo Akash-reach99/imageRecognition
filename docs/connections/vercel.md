@@ -33,7 +33,7 @@ The link may create a local `.env.local` with a Vercel token. Keep it and the `.
 
 ## Preview environment
 
-The three required variables below were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder. A hosted connection test is still pending.
+All 12 settings for the database, session signing, email, photo storage, Cloudflare and Imagga were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder. Local checks confirmed provider authentication without sending mail, uploading images or generating content. Hosted tests are pending.
 
 For subsequent preview builds, add individual values under **Environment Variables** for **Preview**. Preview-only settings are unavailable to the first deployment. Keep test credentials separate from production credentials. Never upload the laptop's entire environment file.
 
@@ -44,8 +44,12 @@ For a bulk import, use a private `.env.preview` file containing only the three r
 | `IMAGE_SUITE_DATABASE_URL` | [Supabase](supabase.md) restricted role and `sslmode=verify-full`. Use the transaction pooler for serverless connections. Keep the app role's project suffix. Remove the laptop-specific `sslrootcert` query parameter when supplying the CA below. |
 | `IMAGE_SUITE_DB_CA_PEM` | Paste the public database CA certificate, including the BEGIN and END lines. The preview recreates the certificate in a temporary directory. Use the certificate that validates the chosen host. |
 | `SECRET_KEY` | Separate random preview signing key of at least 32 characters. |
-| Email and media | Configure [SMTP](smtp.md) for verification codes and [Cloudinary](cloudinary.md) for hosted media. |
-| Optional providers | [Cloudflare](cloudflare.md) for AI Edit and generation, [Pollinations](pollinations.md) for generation fallback, [Groq](groq.md) or [Gemini](gemini.md) for captions and [Imagga](imagga.md) for tags. |
+| [SMTP](smtp.md) | Set `MAIL_USERNAME` and `MAIL_PASSWORD` for verification codes. The app defaults to Gmail with STARTTLS on port 587. |
+| [Cloudinary](cloudinary.md) | Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` together for photo storage. |
+| [Cloudflare](cloudflare.md) | Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for AI Edit and generation. |
+| [Imagga](imagga.md) | Set `IMAGGA_API_KEY` and `IMAGGA_API_SECRET` for tags. |
+
+Preview currently omits [Groq](groq.md) and [Gemini](gemini.md) captions and the [Pollinations](pollinations.md) generation fallback. Use fresh credentials before enabling these integrations.
 
 The entrypoint enables preview mode automatically. Neither the laptop `DATABASE_URL` nor an OCR disk path is needed. [Upload exclusions](../../.vercelignore) keep laptop settings, private media, weights and the full dependency file out of the CLI upload. Check the [Flask build](https://vercel.com/docs/frameworks/backend/flask) logs for the selected entrypoint, headless OpenCV and the actual bundle size. If the builder pulls PyTorch, check the root directory and dependency selection before retrying.
 

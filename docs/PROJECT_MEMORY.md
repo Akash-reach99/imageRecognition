@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Four preview tests passed. Verified Supabase pooler read access locally with temporary CA. Flask project linked via CLI. Three sensitive variables verified in Preview only. No deployments or Git integration. First deploy targets Production even from a preview branch. Confirm first release scope and access before connecting Git or deploying. Hosted build, email, media and AI settings pending.
+**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Flask linked via CLI. Verified 12 Preview-only secrets covering database, sessions, Cloudinary, SMTP, Cloudflare and Imagga. Supabase pooler, read-only provider checks and 10 configuration tests passed locally. Captions and Pollinations await fresh keys. No deployments or Git integration. First deploy targets Production. Confirm release scope and access before connecting Git or deploying. Hosted tests pending.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 
