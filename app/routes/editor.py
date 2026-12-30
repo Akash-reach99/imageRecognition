@@ -13,6 +13,14 @@ from app.services.media import register_standalone, request_path, require_media_
 from app.services.stability_processor import GenerationError, edit_with_cloudflare
 
 
+@app.before_request
+def check_preview_editor():
+    if app.config["VERCEL_PREVIEW"] and request.endpoint in {
+        "edit_spotlight", "edit_remove_bg", "edit_blur_bg", "edit_smart_crop"
+    }:
+        return jsonify(error="Background processing needs the full app."), 503
+
+
 @app.post("/edit/ai")
 @login_required
 def edit_ai():

@@ -3,7 +3,7 @@
     ('analyzer','#text','font','Read text','Extract words from a photo or screenshot','ocr scan copy document likha hua shabd padho nikalo photo se'),
     ('analyzer','#objects','vector-square','Count objects','Detect objects and see their locations','find yolo boxes gino count kitne saman photo mein'),
     ('palette_generator','','palette','Pick colors','Build a palette or sample one pixel','palette hex rgb hsl css colour rang chuno nikalo photo se'),
-    ('edit','','crop-simple','Photo editor','AI Edit, crop, resize or remove background','ai edit prompt cutout erase edit bg hatao hatana remove transparent image photo se change color size dimensions png'),
+    ('edit','','crop-simple','Photo editor','AI Edit, crop and resize' if config.VERCEL_PREVIEW else 'AI Edit, crop, resize or remove background','ai edit prompt cutout erase edit bg hatao hatana remove transparent image photo se change color size dimensions png'),
     ('generate','#write','wand-magic-sparkles','Create from text','Turn a prompt into an image','generate ai draw likh kar tasveer photo banao text se'),
     ('generate','#photo','images','Restyle a photo','Create a variation from a reference','generate image to image style badlo filter photo se'),
     ('history','','clock-rotate-left','History','Revisit images and download reports','pdf saved purani photos download'),
@@ -25,7 +25,7 @@
     </div>
     <input type="search" id="tool-query" autocomplete="off" aria-label="Search tools" placeholder="Try “text”, “colors” or “background”">
     <div class="finder-list">
-        {% for endpoint,fragment,icon,title,hint,keywords in tools %}
+        {% for endpoint,fragment,icon,title,hint,keywords in tools if not config.VERCEL_PREVIEW or fragment not in ['#text', '#objects'] %}
         <a href="{{ url_for(endpoint) }}{{ fragment }}" data-keywords="{{ keywords }}">
             <i class="fa-solid fa-{{ icon }}"></i><span><strong>{{ title }}</strong><small>{{ hint }}</small></span><i class="fa-solid fa-arrow-right"></i>
         </a>

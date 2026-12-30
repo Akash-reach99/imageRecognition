@@ -41,6 +41,8 @@ def analyze_image():
     tasks = request.form.getlist("tasks")
     if file.filename == "" or not tasks:
         return jsonify({"error": "No file or tasks"}), 400
+    if app.config["VERCEL_PREVIEW"] and {"ocr", *vision.WEIGHTS}.intersection(tasks):
+        return jsonify(error="OCR and local vision models need the full app."), 503
 
     ocr = None
     if "ocr" in tasks:

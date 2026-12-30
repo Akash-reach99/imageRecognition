@@ -5,7 +5,11 @@
     <div class="suite-intro">
         <div class="suite-kicker"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI-powered image tools</div>
         <h1 id="intro-title">Image processing<br><em>made simple.</em></h1>
+        {% if config.VERCEL_PREVIEW %}
+        <p>Preview the suite. Extract colors, inspect a photo, or describe an AI edit. Try a sample to get started.</p>
+        {% else %}
         <p>Detect objects, read text, extract colors and remove backgrounds. Or turn a prompt into a new image.</p>
+        {% endif %}
         <div class="hero-actions">
             <a class="suite-cta" href="{{ url_for('analyzer') if current_user.is_authenticated else url_for('login', next=url_for('analyzer')) }}">Analyze an image <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
             <a class="browse-tools" href="#tools"><i class="fa-solid fa-grip" aria-hidden="true"></i> Explore tools</a>

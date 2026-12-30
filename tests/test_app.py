@@ -335,6 +335,25 @@ class AppTests(unittest.TestCase):
         poll.return_value.content = sample.getvalue()
         return cf, poll
 
+    def test_vercel_preview_offers_only_available_tools(self):
+        self.sign_in()
+        self.enterContext(patch.dict(app.config, VERCEL_PREVIEW=True))
+        analyzer = self.client.get("/analyzer")
+        self.assertIn(b'data-tasks="metadata"', analyzer.data)
+        self.assertNotIn(b'data-tasks="ocr"', analyzer.data)
+        self.assertNotIn(b'data-tasks="detection"', analyzer.data)
+        edit = self.client.get("/edit")
+        self.assertIn(b'id="ai-mode"', edit.data)
+        self.assertIn(b'class="edit-background" hidden', edit.data)
+        with patch("app.routes.analysis.analyze_with_provider") as provider:
+            for task in ("ocr", "detection", "segmentation"):
+                data = {"file": (self.sample_png(), "test.png"), "tasks": ["gemini_description", task]}
+                self.assertEqual(self.client.post("/analyze", data=data).status_code, 503)
+            provider.assert_not_called()
+        for action in ("remove-bg", "blur-bg", "smart-crop", "spotlight"):
+            self.assertEqual(self.client.post("/edit/" + action).status_code, 503)
+        self.assertEqual(self.client.post("/edit/ai").status_code, 400)
+
     def test_ai_edit_sends_only_one_small_reference_and_returns_private_png(self):
         self.sign_in()
         cf, poll = self.mock_image_providers()

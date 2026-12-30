@@ -299,6 +299,7 @@ def preview():
 
 def _preview(tmp):
     os.environ.pop("IMAGE_SUITE_DATABASE_URL", None)
+    os.environ.pop("IMAGE_SUITE_VERCEL_PREVIEW", None)
     database_url = "sqlite:///" + (Path(tmp) / "accounts.db").as_posix()
     os.environ.update(
         DATABASE_URL=database_url,
@@ -319,6 +320,7 @@ def _preview(tmp):
     with sync_playwright() as playwright:
         app.config.update(
             TESTING=True,
+            VERCEL_PREVIEW="--vercel-only" in sys.argv,
             DB_PATH=str(Path(tmp) / "history.db"),
             UPLOAD_FOLDER=tmp,
             GENERATED_FOLDER=tmp,
@@ -441,7 +443,19 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
-            if "--ai-edit-only" in sys.argv:
+            if "--vercel-only" in sys.argv:
+                page.goto("/analyzer#objects")
+                page.click("[data-tasks=all]")
+                selected = page.locator('[name="tasks"]:checked').evaluate_all(
+                    "items => items.map(item => item.value)"
+                )
+                assert set(selected) == {"metadata", "gemini_description", "imagga_tags"}
+                assert not page.locator('[data-tasks="ocr"], [data-tasks="detection"]').count()
+                page.goto("/edit")
+                page.click("[data-sample]")
+                page.locator("#ai-mode").wait_for(state="visible", timeout=6000)
+                assert page.is_hidden("#remove-bg")
+            if "--ai-edit-only" in sys.argv or "--vercel-only" in sys.argv:
                 page.set_viewport_size({"width": 1440, "height": 900})
                 check_ai_editor(page, tmp)
                 touch = touch_preview()

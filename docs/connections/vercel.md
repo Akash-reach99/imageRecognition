@@ -1,25 +1,49 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **Planning guide. Public deployment pending.**
+[All connections](README.md) · **Preview prepared locally. Vercel build and deployment pending.**
 
-Vercel can build from GitHub. The repository supplies code. A complete installation still needs database access, persistent media, working models and server-side settings.
+The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
+
+| Available with the required settings | Requires the full server |
+| --- | --- |
+| Login, account history, photo descriptions, metadata, palette, generation, crop, resize and AI Edit | OCR with persistent scan history, object detection, segmentation and model-based background removal |
+
+Direct requests for unavailable analysis tasks stop before contacting any AI provider. The browser still needs a signed-in user for private tools. Use synthetic images and isolated accounts in a preview.
 
 ## Import the code
 
-1. Verify the desired [GitHub commit](github.md). Sign in to [Vercel](https://vercel.com/new) and choose the intended team.
-2. Select **Import Git Repository**. Authorize access to the intended repository and select `Akash-reach99/imageRecognition`. Confirm the code comes from `main`.
-3. Check the project name, root directory `./` and **Flask** preset. Seeing an import form confirms repository selection. Deployment still needs a successful build and runtime checks.
+1. In the [Vercel dashboard](https://vercel.com/dashboard), choose the intended team and look for the existing project first. Under **Settings → Git**, verify the repository is `Akash-reach99/imageRecognition` and check which branch deploys to production. Seeing the GitHub import form alone does not confirm a project exists.
+2. If missing, review [Import Git Repository](https://vercel.com/new) for that repo. Check project name, root directory `./`, **Flask** preset and default build and output settings. Avoid duplicating an existing project.
+3. Use a non-production branch for a [preview deployment](https://vercel.com/docs/deployments/environments). Verify the target environment and deployment protection before publishing anything. Keep production settings separate.
 
-## Before choosing Deploy
+## Preview environment
 
-- Compare the built Python package, request sizes, memory and processing time with [Vercel function limits](https://vercel.com/docs/functions/limitations) and the [Flask guide](https://vercel.com/docs/frameworks/backend/flask). Verify the full workload fits the chosen plan. Keep heavy inference on a suitable backend if needed.
-- Configure [Supabase](supabase.md) with a host-reachable connection and a certificate path valid on that host. Add `IMAGE_SUITE_DATABASE_URL` and a separate `SECRET_KEY` to backend environment variables. A laptop file path cannot be reused on the host.
-- Set up [Cloudinary](cloudinary.md), a writable `IMAGE_SUITE_MEDIA_DIR` for temporary files and [model hosting](model-hosting.md). Hosted OCR also needs a [private persistent volume](ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. If the runtime only offers temporary disk, run Flask on a backend with a persistent volume. Confirm a restart preserves every required photo.
-- Add [email](smtp.md) and selected provider secrets separately. Use separate test data and credentials for previews. Check that debug mode is off, HTTPS works and sign-in limits are shared across workers. Review costs before enabling any paid option.
+Add individual values in the project's **Environment Variables** for **Preview**. Never upload the laptop's entire environment file.
+
+| Setting | How to configure |
+| --- | --- |
+| `IMAGE_SUITE_DATABASE_URL` | [Supabase](supabase.md) restricted role and `sslmode=verify-full`. Use the transaction pooler for serverless connections. Keep the app role's project suffix. Remove the laptop-specific `sslrootcert` query parameter when supplying the CA below. |
+| `IMAGE_SUITE_DB_CA_PEM` | Paste the public database CA certificate, including the BEGIN and END lines. The preview recreates the certificate in a temporary directory. Use the certificate that validates the chosen host. |
+| `SECRET_KEY` | Separate random preview signing key of at least 32 characters. |
+| Email and media | Configure [SMTP](smtp.md) for verification codes and [Cloudinary](cloudinary.md) for hosted media. |
+| Optional providers | [Cloudflare](cloudflare.md) for AI Edit and generation, [Pollinations](pollinations.md) for generation fallback, [Groq](groq.md) or [Gemini](gemini.md) for captions and [Imagga](imagga.md) for tags. |
+
+The entrypoint enables preview mode automatically. Neither the laptop `DATABASE_URL` nor an OCR disk path is needed. [Upload exclusions](../../.vercelignore) keep laptop settings, private media, weights and the full dependency file out of the CLI upload. Check the [Flask build](https://vercel.com/docs/frameworks/backend/flask) logs for the selected entrypoint, headless OpenCV and the actual bundle size. If the builder pulls PyTorch, check the root directory and dependency selection before retrying.
+
+## Local checks
+
+Run these from the project root. The browser test uses a temporary SQLite database, a sample photo and a simulated AI response.
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -k vercel -q
+.\venv\Scripts\python.exe -m scripts.preview_ui --vercel-only
+```
+
+A local check resolved 59 Linux x86-64 Python 3.12 wheels totaling about 421 MiB unpacked. This estimate excludes source files and build overhead. Compare the actual build against [Vercel limits](https://vercel.com/docs/functions/limitations). The local read-only database check used a temporary CA file. Repeat it from the host with the intended preview connection.
 
 ## How to verify a future deployment
 
-Check the deployed commit and logs. On a preview, register a test user, verify email, upload a sample, reopen History after a restart and confirm a second user cannot access it. Test OCR, detection, editing and generation separately. Confirm deletion removes the intended test assets. Promote only after the required checks pass.
+Check the deployed commit and logs. Register a test user, verify email, upload a sample, reopen History after a restart and confirm a second user cannot access it. Test editing and generation separately. Confirm deletion removes only test assets. For the full app, provision [model hosting](model-hosting.md) and [private OCR storage](ocr-storage.md) before testing detection, background removal and scan recovery. Review shared sign-in limits before production.
 
 If the build fails, inspect dependency size and the first build error. If the page loads but sign-in fails, inspect database TLS, secure cookies and email settings. If photos disappear, inspect persistent storage and ownership links. Keep secrets out of log excerpts.
 

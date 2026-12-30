@@ -12,18 +12,18 @@
     {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper image-tools">
         <div class="studio-title">
-            <div><h1>Photo editor</h1><p>Crop, resize, remove a background or describe an AI edit.</p></div>
+            <div><h1>Photo editor</h1><p>Crop, resize{% if not config.VERCEL_PREVIEW %}, remove a background{% endif %} or describe an AI edit.</p></div>
             <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
         <div class="studio-columns cutout-columns" id="editor-start">
             <article id="upload-article-edit" class="controls-card">
                 <h2>Your photo</h2>
-                <p class="fine">Crop and resize on your device. Background removal uses the app server. AI Edit sends your preview and prompt to Cloudflare.</p>
+                <p class="fine">Crop and resize on your device. {% if config.VERCEL_PREVIEW %}Background removal requires the full app.{% else %}Background removal uses the app server.{% endif %} AI Edit sends your preview and prompt to Cloudflare.</p>
                 {{ picker() }}
                 <div id="open-error" role="alert" class="studio-error" hidden></div>
             </article>
             <article id="edit-results-section" tabindex="-1">
-                <div class="stage-title"><h2>Background removal</h2><small>Sample photo</small></div>
+                <div class="stage-title"><h2>Background removal</h2><small>{{ 'Full app sample' if config.VERCEL_PREVIEW else 'Sample photo' }}</small></div>
                 <div class="comparison">
                     <img id="image-before" src="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}" alt="Original photo">
                     <img id="image-after" src="{{ url_for('static',filename='showcase/alpine-cutout.png') }}" alt="Background removed">
@@ -75,7 +75,7 @@
                     <i class="fa-solid fa-link" aria-label="Linked dimensions"></i>
                     <label>Height (px)<input type="number" inputmode="numeric" min="1" id="output-height" required></label>
                 </div>
-                <section class="edit-background">
+                <section class="edit-background" {% if config.VERCEL_PREVIEW %}hidden{% endif %}>
                     <h3>Background</h3>
                     <button id="remove-bg" class="soft-action"><i class="fa-solid fa-scissors"></i> Remove background</button>
                     <p id="bg-status" role="status" class="fine">Sends the original to the app server for a cutout.</p>

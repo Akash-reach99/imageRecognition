@@ -2,17 +2,19 @@
 
 ## Current handoff
 
-**AI Edit** in `edit.js` and `editor.py` sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Live synthetic recolor, 72 Python tests and desktop/touch mock checks passed.
+**[Vercel preview](connections/vercel.md)** prepared with `vercel_preview.py`, `pyproject.toml` and `.vercelignore`. Verified isolated import, upload exclusions, Linux wheel sizes, Supabase read access and desktop/touch UI. Next confirm the linked project, preview variables, actual build and hosted access. No deployment verified.
+
+AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 
 Hosted OCR needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Offline restart verified. Live mount pending.
 
-Palette map, website preview and CSS run locally. Optional `POST /palette` returns colors without saving photos. Four Node tests and desktop/touch checks passed.
+Palette map, theme and CSS run locally. Server refinement keeps no photo.
 
-Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ownership tested offline. See [media guide](connections/cloudinary.md). Supabase has seven private tables with RLS. Synthetic links and rollback verified. No data migrated.
+[Cloudinary](connections/cloudinary.md) synthetic recovery and deletion verified. Supabase has seven private tables with RLS. No migration of laptop data.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-[Model hosting](connections/model-hosting.md) compared five providers. Local two-thread peak 1,530 MiB. Next check the existing server or Oracle Always Free A1, verify Linux dependencies, deploy and test restart with two accounts. No host provisioned. Confirm before transferring laptop data.
+Full app needs [model hosting](connections/model-hosting.md), a scan volume and two-account restart checks. Confirm before transferring laptop data.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 

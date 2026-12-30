@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cloud = document.body.dataset.cloud === 'yes';
     const sample = form.querySelector('[data-sample]');
     const defaultSample = sample.dataset.sample;
-    const textSample = form.querySelector('[data-text-sample]').dataset.textSample;
+    const textSample = form.querySelector('[data-text-sample]')?.dataset.textSample;
     function syncActions() {
         const chosen = tasks.filter(task => task.checked).map(task => task.value);
         sample.dataset.sample = chosen.includes('ocr') && !chosen.includes('detection') ? textSample : defaultSample;
@@ -133,8 +133,9 @@ document.addEventListener('DOMContentLoaded', () => {
     moreTools.onclick = () => moreTools.setAttribute('aria-expanded', moreTools.getAttribute('aria-expanded') !== 'true');
     function openTask() {
         const key = {'#text':'ocr','#objects':'detection','#overview':'gemini_description metadata'}[location.hash];
-        if (key) {
-            applyPreset(presets.find(button => button.dataset.tasks === key));
+        const target = presets.find(button => button.dataset.tasks === key);
+        if (target) {
+            applyPreset(target);
             if (selectedFile && uploadArticle.classList.contains('hidden')) {
                 changeTasks();
             }
