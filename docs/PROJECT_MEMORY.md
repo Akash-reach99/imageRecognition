@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** prepared with `vercel_preview.py`, `pyproject.toml` and `.vercelignore`. Verified isolated import, upload exclusions, Linux wheel sizes, Supabase read access and desktop/touch UI. Next confirm the linked project, preview variables, actual build and hosted access. No deployment verified.
+**[Vercel preview](connections/vercel.md)** prepared on `preview/vercel`. Verified isolated import, upload exclusions, Linux wheel sizes, Supabase read access and desktop/touch UI. Import screen showed `main`. First deploy targets Production even from a preview branch. Confirm release scope, commit and environment before deploying. No deployment verified.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

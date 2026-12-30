@@ -14,11 +14,12 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 1. In the [Vercel dashboard](https://vercel.com/dashboard), choose the intended team and look for the existing project first. Under **Settings → Git**, verify the repository is `Akash-reach99/imageRecognition` and check which branch deploys to production. Seeing the GitHub import form alone does not confirm a project exists.
 2. If missing, review [Import Git Repository](https://vercel.com/new) for that repo. Check project name, root directory `./`, **Flask** preset and default build and output settings. Avoid duplicating an existing project.
-3. Use a non-production branch for a [preview deployment](https://vercel.com/docs/deployments/environments). Verify the target environment and deployment protection before publishing anything. Keep production settings separate.
+3. Stop before **Deploy**. Check the branch and commit shown on the import screen. The lightweight setup is on `preview/vercel` until it is merged into `main`. [Vercel targets Production for the first deployment](https://vercel.com/docs/deployments/environments#first-deployment), even from a non-production branch. That deployment uses Production variables. Only proceed when the intended first release and its access settings are confirmed.
+4. Once the project has a deployment, a push to a non-production branch normally creates a Preview. Check the actual target and commit in **Deployments**. A failed first deployment also counts while it remains in the project.
 
 ## Preview environment
 
-Add individual values in the project's **Environment Variables** for **Preview**. Never upload the laptop's entire environment file.
+For subsequent preview builds, add individual values under **Environment Variables** for **Preview**. Preview-only settings are unavailable to the first deployment. Keep test credentials separate from production credentials. Never upload the laptop's entire environment file.
 
 | Setting | How to configure |
 | --- | --- |
