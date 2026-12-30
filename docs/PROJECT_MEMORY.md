@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** prepared on `preview/vercel`. Verified isolated import, upload exclusions, Linux wheel sizes, Supabase read access and desktop/touch UI. Import screen showed `main`. First deploy targets Production even from a preview branch. Confirm release scope, commit and environment before deploying. No deployment verified.
+**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Verified isolated import, upload exclusions, Linux wheel sizes and desktop/touch UI. Four preview tests passed. Private local import file verified with a read-only Supabase transaction pooler connection and temporary CA. Import screen showed `main`. First deploy targets Production even from a preview branch. Confirm release scope, commit and environment before deploying. Vercel login, upload and build pending.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

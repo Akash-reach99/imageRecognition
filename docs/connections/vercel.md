@@ -1,6 +1,6 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **Preview prepared locally. Vercel build and deployment pending.**
+[All connections](README.md) · **Preview branch prepared. Vercel build and deployment pending.**
 
 The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
 
@@ -20,6 +20,8 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 ## Preview environment
 
 For subsequent preview builds, add individual values under **Environment Variables** for **Preview**. Preview-only settings are unavailable to the first deployment. Keep test credentials separate from production credentials. Never upload the laptop's entire environment file.
+
+For a bulk import, use a private `.env.preview` file containing only the three required settings below. Encode certificate line breaks as literal `\n` in a single line. Check the **Preview** scope for all three entries before saving. Configure email, media and AI providers separately. Remove the extra local copy after verification.
 
 | Setting | How to configure |
 | --- | --- |
