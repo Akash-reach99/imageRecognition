@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** on `preview/vercel`. Flask linked via CLI. Verified 12 Preview-only secrets covering database, sessions, Cloudinary, SMTP, Cloudflare and Imagga. Supabase pooler, read-only provider checks and 10 configuration tests passed locally. Captions and Pollinations await fresh keys. No deployments or Git integration. First deploy targets Production. Confirm release scope and access before connecting Git or deploying. Hosted tests pending.
+**[Vercel preview](connections/vercel.md)** on `preview/vercel`. GitHub connected. Verified production branch `main`, zero deployments and 12 Preview-only secrets. Local provider checks and 10 configuration tests passed. Captions and Pollinations await fresh keys. Hold pushes until the first release is approved. A Git push can trigger the first Production deployment even from a preview branch. Integration notes committed locally. Hosted tests pending.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

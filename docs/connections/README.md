@@ -19,7 +19,7 @@
 | Choose an alternative generator | [Hugging Face](hugging-face.md) | Manual selection |
 | Get photo keywords | [Imagga](imagga.md) | Optional Analyzer task |
 | Choose a host for image processing | [Model hosting](model-hosting.md) | Local CPU benchmark and five hosting options. Server test pending |
-| Prepare a web preview | [Vercel](vercel.md) | Flask project linked and Preview secrets verified. Git integration and hosted build pending |
+| Prepare a web preview | [Vercel](vercel.md) | GitHub connected and Preview secrets verified. First deployment pending |
 
 ## Where data goes
 

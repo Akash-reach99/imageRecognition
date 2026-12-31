@@ -1,6 +1,6 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **Flask project created and linked locally. Git integration and first deployment pending.**
+[All connections](README.md) · **Flask project connected to GitHub. Production branch is `main`. First deployment pending.**
 
 The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
 
@@ -12,7 +12,7 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 ## Connect the project
 
-The existing project has no deployments. Use it directly and close any old **New Project** form. A CLI link selects the project for this folder. Git integration is a separate step that can trigger builds. Keep it disconnected until the first release and preview access have been reviewed.
+The existing project has no deployments. Close any old **New Project** form. A CLI link selects the project for this folder. The GitHub connection can trigger builds on push. Hold pushes until the first release and access settings are confirmed.
 
 To reconnect a Windows checkout, use PowerShell in the repository root. Enter the team slug from the dashboard when prompted. Skip login if already signed in.
 
@@ -25,6 +25,8 @@ git check-ignore .env.local .vercel/project.json
 ```
 
 The link may create a local `.env.local` with a Vercel token. Keep it and the `.vercel` directory private. Do not import these files into the dashboard.
+
+If the GitHub connection is ever missing from the linked project, verify the repository with `git remote get-url origin` and run [Vercel Git connect](https://vercel.com/docs/cli/git) using `npx.cmd vercel git connect https://github.com/Akash-reach99/imageRecognition.git --scope $team --project image-recognition`. Check **Settings → Git** and **Deployments** afterwards.
 
 1. In the [Vercel dashboard](https://vercel.com/dashboard), choose the intended team and look for the existing project first. Under **Settings → Git**, verify the repository is `Akash-reach99/imageRecognition` and check which branch deploys to production. Seeing the GitHub import form alone does not confirm a project exists.
 2. If missing, review [Import Git Repository](https://vercel.com/new) for that repo. Check project name, root directory `./`, **Flask** preset and default build and output settings. Avoid duplicating an existing project.
