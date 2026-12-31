@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel preview](connections/vercel.md)** on `preview/vercel`. GitHub connected. Verified production branch `main`, zero deployments and 12 Preview-only secrets. Local provider checks and 10 configuration tests passed. Captions and Pollinations await fresh keys. Hold pushes until the first release is approved. A Git push can trigger the first Production deployment even from a preview branch. Integration notes committed locally. Hosted tests pending.
+**[Vercel](connections/vercel.md)** GitHub connected. First Production deployment serves only `landing/index.html` and two alpine samples. Verified four viewport sizes, public files and absent login route. Keep `main` unchanged. Next push to `preview/vercel` can deploy the actual app, so hold for Step 3 approval. Twelve Preview-only secrets verified. Local provider checks and 10 configuration tests passed. Captions and Pollinations await fresh keys. Hosted app tests pending.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

@@ -1,6 +1,6 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **Flask project connected to GitHub. Production branch is `main`. First deployment pending.**
+[All connections](README.md) · **[Coming Soon page](https://image-recognition-sable.vercel.app) live. Protected Flask preview pending.**
 
 The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
 
@@ -12,7 +12,15 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 ## Connect the project
 
-The existing project has no deployments. Close any old **New Project** form. A CLI link selects the project for this folder. The GitHub connection can trigger builds on push. Hold pushes until the first release and access settings are confirmed.
+Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. Pushing to `main` could replace this page. A push to `preview/vercel` can deploy the Flask app with Preview secrets. Confirm preview access before pushing.
+
+To reproduce the temporary page, use an empty folder outside the application source. Copy the linked project's ignored `.vercel/project.json` there. Put `landing/index.html`, `static/showcase/alpine-drive.jpg` and `static/showcase/alpine-cutout.png` together under `.vercel/output/static/`. Use this `.vercel/output/config.json` file.
+
+```json
+{"version":3,"routes":[{"src":"^/$","dest":"/index.html"},{"handle":"filesystem"}]}
+```
+
+For an approved public release, run `npx.cmd vercel deploy --prebuilt --prod` from that isolated folder. Verify the public URL without a signed-in session.
 
 To reconnect a Windows checkout, use PowerShell in the repository root. Enter the team slug from the dashboard when prompted. Skip login if already signed in.
 
