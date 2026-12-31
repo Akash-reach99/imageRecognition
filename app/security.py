@@ -9,6 +9,7 @@ from time import monotonic
 from flask import flash, jsonify, render_template, request, session
 
 from app import app
+from app.auth_log import auth_event
 
 _limits = {"login": 12, "register": 5, "verify_registration": 5, "verify_otp": 5, "edit_ai": 5}
 _attempts = {}
@@ -65,6 +66,8 @@ def protect_requests():
     provided = request.headers.get("X-CSRF-Token") or request.form.get("_csrf", "")
     expected = session.get("_csrf")
     if not expected or not provided.isascii() or not secrets.compare_digest(expected, provided):
+        if request.endpoint in _forms:
+            auth_event("csrf_rejected")
         return _blocked("Session expired. Reload the page and try again.", 400)
     if request.endpoint not in _limits:
         return
@@ -74,6 +77,8 @@ def protect_requests():
         action, limit = "send_otp", 5
     wait = _retry_after(action, limit)
     if wait:
+        if request.endpoint in _forms:
+            auth_event("rate_limited")
         response = _blocked(f"Too many attempts. Please wait {wait} seconds and try again.", 429)
         response.headers["Retry-After"] = str(wait)
         return response

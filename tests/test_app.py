@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import smtplib
 import tempfile
 import unittest
 from contextlib import closing
@@ -1314,6 +1315,40 @@ class AppTests(unittest.TestCase):
             "/verify_otp", data={"otp": code}, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}
         )
         self.assertEqual(self.client.get("/dashboard").status_code, 302)
+
+    def test_auth_logs_registration_without_secrets(self):
+        form = {"username": "privateperson", "email": "private@example.org", "password": "hidden!"}
+        with (
+            self.assertLogs("app.auth", level="INFO") as events,
+            patch.object(mail, "send") as send,
+            patch.object(app.extensions["mail"], "suppress", False),
+        ):
+            self.client.post("/register", data=form)
+            code = re.search(r"\b\d{6}\b", send.call_args.args[0].body).group()
+            with self.client.session_transaction() as session:
+                token = session["register_token"]
+            self.client.post("/verify_registration", data={"otp": code})
+        output = "\n".join(events.output)
+        self.assertEqual(
+            re.findall(r"event=(\w+)", output),
+            ["registration_requested", "code_generated", "smtp_accepted",
+             "verification_pending", "code_verified", "account_created"],
+        )
+        self.assertEqual(len(set(re.findall(r"trace=(\w+)", output))), 2)
+        for private in (*form.values(), code, token, "test-token"):
+            self.assertNotIn(private, output)
+
+    def test_auth_logs_mail_category_without_provider_reply(self):
+        failure = smtplib.SMTPAuthenticationError(535, b"private@example.org sensitive text")
+        with self.assertLogs("app.auth") as events, patch.object(mail, "send", side_effect=failure):
+            for address in ("test@example.org", "unknown@example.org"):
+                result = self.client.post("/login", data={"login_type": "otp", "email_otp": address})
+                self.assertEqual(result.location, "/verify_otp")
+        output = "\n".join(events.output)
+        self.assertIn("mail_failed reason=authentication smtp_status=535", output)
+        self.assertIn("otp_skipped_no_eligible_account", output)
+        for private in ("example.org", "sensitive text", "smtp_accepted", "verification_pending"):
+            self.assertNotIn(private, output)
 
     def test_mail_failure_and_unknown_user(self):
         with patch.object(mail, "send", side_effect=RuntimeError("mail failed")) as send:

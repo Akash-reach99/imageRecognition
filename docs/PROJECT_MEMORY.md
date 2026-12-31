@@ -4,7 +4,7 @@
 
 Local viewer Links tab verified with mock clicks and masking. Preview URL pinned.
 
-**[Vercel](connections/vercel.md)** Production serves only the Coming Soon page. GitHub preview build ready after selecting psycopg2 explicitly. Verified SSO redirect, unchanged public HTML, five configuration tests and local preview home/login. CLI automation access revoked. Check hosted home/login in a signed-in browser before the next push replaces the current branch preview. Twelve Preview-only secrets verified. Captions and Pollinations await fresh keys.
+**[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected preview homepage confirmed. Twelve Preview-only secrets. Captions and Pollinations await fresh keys. [OTP diagnostics](connections/smtp.md) log anonymous request stages and SMTP failure categories. 78 tests passed. Signup messages reached Sent but inbox delivery remains unresolved. No hosted admin provisioned. Verify a fresh signup against preview logs.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 
