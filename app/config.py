@@ -33,6 +33,8 @@ else:
 media_root = ROOT / "instance/media"
 if vercel_preview:
     media_root = Path(gettempdir()) / "image-suite"
+    # Keep the preview on the PostgreSQL driver shipped in pyproject.toml.
+    url = url.set(drivername="postgresql+psycopg2")
     # libpq expects a file path. Recreate the public CA on this instance only.
     certificate = os.getenv("IMAGE_SUITE_DB_CA_PEM", "").strip().replace("\\n", "\n")
     if certificate:
@@ -42,9 +44,8 @@ if vercel_preview:
         _ca_dir = TemporaryDirectory(prefix="image-suite-ca-")
         ca_path = Path(_ca_dir.name) / "root.crt"
         ca_path.write_text(certificate + "\n", encoding="ascii")
-        cloud_url = url.update_query_dict({"sslrootcert": str(ca_path)}).render_as_string(
-            hide_password=False
-        )
+        url = url.update_query_dict({"sslrootcert": str(ca_path)})
+    cloud_url = url.render_as_string(hide_password=False)
 elif cloud_url:
     media_root = Path(os.getenv("IMAGE_SUITE_MEDIA_DIR", ROOT / "instance/cloud-media"))
 

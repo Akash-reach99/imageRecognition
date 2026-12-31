@@ -34,6 +34,9 @@ class CloudConfigTests(unittest.TestCase):
             MAX_UPLOAD_MB="32",
         )
         self.assertTrue(config.VERCEL_PREVIEW and config.REQUIRE_CLOUD_MEDIA)
+        self.assertEqual(
+            config.SQLALCHEMY_DATABASE_URI, URL.replace("postgresql:", "postgresql+psycopg2:")
+        )
         self.assertEqual(config.MAX_CONTENT_LENGTH, 4 * 1024 * 1024)
         self.assertIsNone(config.OCR_STORAGE_DIR)
         for path in (config.UPLOAD_FOLDER, config.PROCESSED_FOLDER, config.GENERATED_FOLDER):
