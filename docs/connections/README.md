@@ -19,7 +19,7 @@
 | Choose an alternative generator | [Hugging Face](hugging-face.md) | Manual selection |
 | Get photo keywords | [Imagga](imagga.md) | Optional Analyzer task |
 | Choose a host for image processing | [Model hosting](model-hosting.md) | Local CPU benchmark and five hosting options. Server test pending |
-| Prepare a web preview | [Vercel](vercel.md) | Coming Soon page live. Protected app preview pending |
+| Prepare a web preview | [Vercel](vercel.md) | Coming Soon page live. Protected build ready. Signed-in verification pending |
 
 ## Where data goes
 

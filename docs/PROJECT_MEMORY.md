@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**[Vercel](connections/vercel.md)** GitHub connected. First Production deployment serves only `landing/index.html` and two alpine samples. Verified four viewport sizes, public files and absent login route. Keep `main` unchanged. Next push to `preview/vercel` can deploy the actual app, so hold for Step 3 approval. Twelve Preview-only secrets verified. Local provider checks and 10 configuration tests passed. Captions and Pollinations await fresh keys. Hosted app tests pending.
+**[Vercel](connections/vercel.md)** Production serves only the Coming Soon page. GitHub preview build ready after selecting psycopg2 explicitly. Verified SSO redirect, unchanged public HTML, five configuration tests and local preview home/login. CLI automation access revoked. Check hosted home/login in a signed-in browser before the next push replaces the current branch preview. Twelve Preview-only secrets verified. Captions and Pollinations await fresh keys.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Synthetic recolor verified.
 

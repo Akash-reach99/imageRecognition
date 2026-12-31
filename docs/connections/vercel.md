@@ -1,6 +1,6 @@
 # Vercel and GitHub
 
-[All connections](README.md) · **[Coming Soon page](https://image-recognition-sable.vercel.app) live. Protected Flask preview pending.**
+[All connections](README.md) · **[Coming Soon page](https://image-recognition-sable.vercel.app) live. Protected preview built.**
 
 The [preview entrypoint](../../vercel_preview.py) runs a smaller version of Flask. The laptop still uses `app.py` and `requirements.txt`. The preview uses Python 3.12 and [pyproject.toml](../../pyproject.toml). It accepts requests up to 4 MiB and uses temporary disk for processing. Keep uploads comfortably below 4 MiB to leave space for form fields.
 
@@ -12,7 +12,9 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 ## Connect the project
 
-Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. Pushing to `main` could replace this page. A push to `preview/vercel` can deploy the Flask app with Preview secrets. Confirm preview access before pushing.
+Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. Pushing to `main` could replace this page. Pushes to `preview/vercel` deploy the Flask app with Preview secrets.
+
+In Vercel **Deployments**, select the latest ready Preview for that branch and open it while signed in. An anonymous request redirected to Vercel authentication. The first build failed at runtime looking for psycopg. The replacement explicitly selects psycopg2. Local home and login checks passed. Confirm both pages on the host before testing accounts. Prefer a signed-in browser because the CLI curl command can create persistent automation access.
 
 To reproduce the temporary page, use an empty folder outside the application source. Copy the linked project's ignored `.vercel/project.json` there. Put `landing/index.html`, `static/showcase/alpine-drive.jpg` and `static/showcase/alpine-cutout.png` together under `.vercel/output/static/`. Use this `.vercel/output/config.json` file.
 
