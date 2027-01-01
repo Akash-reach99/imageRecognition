@@ -78,6 +78,13 @@
                         </label>
                         {% endfor %}
                     </fieldset>
+                    <fieldset class="size-options" id="variation-count" hidden disabled aria-describedby="variation-cost">
+                        <legend>Number of variations</legend>
+                        {% for count in range(1, 4) %}
+                        <label><input type="radio" name="variations" value="{{ count }}" {% if loop.first %}checked{% endif %}>{{ count }}</label>
+                        {% endfor %}
+                    </fieldset>
+                    <p class="fine" id="variation-cost" hidden>Each image uses AI quota and is saved separately in History.</p>
                     <details class="extra-options">
                         <summary>More options</summary>
                         <label>Image name <input name="custom_name" maxlength="100" placeholder="Optional name for history"></label>
@@ -112,6 +119,7 @@
                     <div class="stage-title"><h2>Your image</h2>
                         <a class="text-action" id="open-image" target="_blank" rel="noopener"><i class="fa-solid fa-expand"></i> Full size</a>
                     </div>
+                    <div id="variation-gallery" role="group" aria-label="Choose a variation" hidden></div>
                     <div class="result-art">
                         <img id="generated-image" alt="Generated result">
                         <canvas id="image-editor-canvas" hidden aria-label="Edited preview"></canvas>
@@ -144,6 +152,7 @@
                         <h2 id="job-phase" aria-live="polite"></h2>
                         <div class="job-summary" id="job-summary"></div>
                         <div class="job-meter" role="progressbar" aria-label="Image request"><span></span></div>
+                        <button type="button" id="stop-batch" class="soft-action" hidden>Stop after this image</button>
                         <details id="job-details"><summary>View request</summary><p id="job-copy"></p></details>
                         <small>Keep this tab open. Timing depends on the model.</small>
                     </div>

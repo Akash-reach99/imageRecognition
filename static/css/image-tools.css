@@ -305,3 +305,15 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
     .page-generate .selectors #direct-model { min-width:96px }
     .page-generate .selectors #direct-model + label { flex-basis:100px }
 }
+
+#variation-count label { min-height:44px; font-size:.94rem }
+#variation-gallery { display:flex; gap:9px; margin:12px 0 }
+#variation-gallery button {
+    display:flex; align-items:center; justify-content:center; gap:6px; flex:1;
+    min-width:0; padding:5px; background:var(--paper); color:var(--ink);
+    border:1px solid var(--line); border-radius:12px; font-size:.9rem;
+}
+#variation-gallery button[aria-pressed=true] {
+    background:var(--tint); color:var(--brand); border-color:var(--brand);
+}
+#variation-gallery img { width:clamp(32px,8vw,56px); height:40px; object-fit:cover; border-radius:7px }

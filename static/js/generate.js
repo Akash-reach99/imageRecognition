@@ -34,13 +34,21 @@
     };
     let photo = false, direct = false, resultMode, file, busy = false, previousText = '', previousFile, idea = 0;
 
+    const gallery = byId('variation-gallery');
+    const stopBatch = byId('stop-batch');
+    const countPicker = byId('variation-count');
+    const count = () => photo && !direct ? Math.min(3, Number(form.elements.variations.value) || 1) : 1;
+    countPicker.onchange = update;
+
     function update() {
+        const total = count();
+        countPicker.hidden = countPicker.disabled = byId('variation-cost').hidden = !photo || direct;
         byId('edit-source').hidden = !file;
         byId('studio-tabs').inert = busy;
         submit.disabled = busy || (photo ? !file : !prompt.value.trim()) ||
             (direct && !instruction.value.trim() && style.value === 'none');
         submit.querySelector('span').textContent = busy ? 'Working…' :
-            direct ? 'Apply edit' : photo ? 'Create variation' : 'Generate image';
+            total > 1 ? 'Create ' + total + ' variations' : direct ? 'Apply edit' : photo ? 'Create variation' : 'Generate image';
         enhance.disabled = busy || !prompt.value.trim();
         byId('char-count').textContent = prompt.value.length + ' / 1200';
         const crop = ['auto', 'cloudflare_flux'].includes(provider.value) && form.elements.aspect.value !== 'square';
@@ -53,7 +61,7 @@
         instruction.required = style.value === 'none';
         byId('another').hidden = resultMode !== (direct ? 'edit' : photo ? 'variation' : 'text');
         byId('another').disabled = submit.disabled;
-        byId('another').lastChild.textContent = direct ? ' Edit again' : photo ? ' Another variation' : ' Generate again';
+        byId('another').lastChild.textContent = total > 1 ? ' Create ' + total + ' more' : direct ? ' Edit again' : photo ? ' Another variation' : ' Generate again';
     }
     function showError(message = '') {
         error.hidden = !message;
@@ -278,6 +286,7 @@
         const payload = isEdit ? null : new FormData(form);
         if (payload) {
             payload.delete('init_image');
+            payload.delete('variations');
             if (isReference) {
                 payload.set('init_image',source);
                 if (previousFile === source) payload.set('regenerate','true');
@@ -290,42 +299,35 @@
         const timer = startJob(isEdit,isReference,change,styleName);
         byId('generation-result').inert = byId('inspiration').inert = true;
         if (matchMedia('(max-width: 860px)').matches) stage.scrollIntoView({block:'center'});
-        let data;
+        const total = count();
+        const results = [];
+        let data, failure;
+        stopBatch.disabled = false;
+        stopBatch.textContent = 'Stop after this image';
+        stopBatch.onclick = () => {
+            stopBatch.disabled = true;
+            stopBatch.textContent = 'Finishing this image…';
+        };
         try {
-            data = isEdit ? await editPhoto(source,change,preset) :
-                await request(isReference ? form.dataset.reference : form.action, {body:payload});
-            byId('job-phase').textContent = 'Loading the result…';
-            const url = data.generated_image_url || data.image_url;
-            const next = new Image();
-            next.src = url;
-            await next.decode().catch(() => { throw Error(isEdit ? 'Could not display the edit.' : 'Image saved. Open History to reload the preview.'); });
-            releasePreview(image.src);
-            releasePreview(byId('view-reference').href);
-            resultMode = isEdit ? 'edit' : isReference ? 'variation' : 'text';
-            image.src = url;
-            if (isReference && !isEdit) previousFile = source;
-            byId('view-reference').hidden = !data.original_image_url;
-            if (data.original_image_url) byId('view-reference').href = data.original_image_url;
-            byId('view-history').hidden = !data.history_id;
-            if (data.history_id) byId('view-history').href = '/history/' + data.history_id;
-            byId('open-image').href = url;
-            const model = [...provider.options].find(option => option.value === data.model_provider);
-            const label = isEdit ? 'Cloudflare FLUX.2 Klein' : model?.text || provider.selectedOptions[0].text;
-            byId('result-meta').textContent = label + (data.fallback_used ? ' (backup)' : '') +
-                (preset === 'none' ? '' : ' · ' + styleName) + ' · ' + next.naturalWidth + ' × ' + next.naturalHeight + ' px';
-            byId('inspiration').hidden = true;
-            byId('generation-result').hidden = false;
-            await image.decode();
-            resetEdits();
-            toggleEdits(false);
-            status.textContent = 'Your image is ready.';
-            stage.focus({preventScroll:true});
-            stage.scrollIntoView({block:'nearest'});
+            for (let index = 1; index <= total; index++) {
+                stopBatch.hidden = index === total;
+                if (total > 1) byId('job-phase').textContent = 'Creating variation ' + index + ' of ' + total + '…';
+                data = isEdit ? await editPhoto(source,change,preset) :
+                    await request(isReference ? form.dataset.reference : form.action, {body:payload});
+                byId('job-phase').textContent = 'Loading the result…';
+                const url = data.generated_image_url || data.image_url;
+                const next = new Image();
+                next.src = url;
+                await next.decode().catch(() => { throw Error(isEdit ? 'Could not display the edit.' : 'Image saved. Open History to reload the preview.'); });
+                results.push({data,url,next,isEdit,isReference,preset,styleName});
+                if (stopBatch.disabled) break;
+                if (isReference && !isEdit) payload.set('regenerate','true');
+            }
         } catch (e) {
-            showError(e.message);
+            failure = e.message;
         } finally {
             clearInterval(timer);
-            if (isEdit && data && data.image_url !== image.src) {
+            if (isEdit && data && !results.length) {
                 releasePreview(data.image_url);
                 releasePreview(data.original_image_url);
             }
@@ -333,8 +335,52 @@
             byId('generation-result').inert = false;
             byId('inspiration').inert = false;
             form.inert = busy = false;
+            if (results.length) {
+                if (isReference && !isEdit) previousFile = source;
+                showResults(results);
+                status.textContent = total > 1 ? results.length + ' of ' + total + ' variations ready.' : 'Your image is ready.';
+                stage.focus({preventScroll:true});
+                stage.scrollIntoView({block:'nearest'});
+            }
             update();
+            if (failure) showError((results.length ? results.length + ' of ' + total + ' ready. ' : '') + failure);
         }
+    }
+    function showResults(results) {
+        gallery.hidden = results.length < 2;
+        gallery.replaceChildren();
+        if (!gallery.hidden) results.forEach((result, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-label', 'Variation ' + (index + 1));
+            result.next.alt = '';
+            button.append(result.next, String(index + 1));
+            button.onclick = () => {
+                if (button.getAttribute('aria-pressed') !== 'true') selectResult(result);
+            };
+            gallery.append(button);
+        });
+        selectResult(results[0]);
+    }
+    function selectResult({data,url,next,isEdit,isReference,preset,styleName}) {
+        for (const button of gallery.children) button.setAttribute('aria-pressed', button.firstChild === next);
+        releasePreview(image.src);
+        releasePreview(byId('view-reference').href);
+        resultMode = isEdit ? 'edit' : isReference ? 'variation' : 'text';
+        image.src = url;
+        byId('view-reference').hidden = !data.original_image_url;
+        if (data.original_image_url) byId('view-reference').href = data.original_image_url;
+        byId('view-history').hidden = !data.history_id;
+        if (data.history_id) byId('view-history').href = '/history/' + data.history_id;
+        byId('open-image').href = url;
+        const model = [...provider.options].find(option => option.value === data.model_provider);
+        const label = isEdit ? 'Cloudflare FLUX.2 Klein' : model?.text || provider.selectedOptions[0].text;
+        byId('result-meta').textContent = label + (data.fallback_used ? ' (backup)' : '') +
+            (preset === 'none' ? '' : ' · ' + styleName) + ' · ' + next.naturalWidth + ' × ' + next.naturalHeight + ' px';
+        byId('inspiration').hidden = true;
+        byId('generation-result').hidden = false;
+        resetEdits(next.naturalWidth);
+        toggleEdits(false);
     }
     form.onsubmit = event => { event.preventDefault(); generate(); };
     byId('another').onclick = () => form.requestSubmit();
@@ -347,10 +393,10 @@
     const ink = byId('ink');
     const filter = byId('filter');
     let anchor;
-    function resetEdits() {
+    function resetEdits(width = image.naturalWidth) {
         overlay.value = '';
         filter.value = 'none';
-        size.value = Math.max(12,Math.round(image.naturalWidth / 21));
+        size.value = Math.max(12,Math.round(width / 21));
         ink.value = '#ffffff';
         anchor = {x:0.5,y:0.82};
     }
