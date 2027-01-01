@@ -418,6 +418,43 @@ class AppTests(unittest.TestCase):
             self.assertEqual(self.client.post("/edit/ai", data=data).status_code, 400)
         cf.assert_not_called()
 
+    def test_ai_edit_distinguishes_flagged_output_from_generic_3030(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        cf.return_value.status_code = 400
+        for flagged, reason in [(True, "AiError: Your output has been flagged."), (False, "Other")]:
+            cf.return_value.json.return_value = {"errors": [{"code": 3030, "message": reason + " private"}]}
+            with self.assertLogs("app.services.stability_processor", level="WARNING") as logs:
+                response = self.client.post("/edit/ai", data={
+                    "prompt": "private", "file": (self.sample_png(), "private.png"),
+                })
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual("safety check" in response.json["error"], flagged)
+            self.assertIn(f"output_flagged={flagged}", str(logs.output))
+            self.assertNotIn("private", response.json["error"] + str(logs.output))
+        self.assertEqual(cf.call_count, 2)
+        poll.assert_not_called()
+
+    def test_ai_edit_reports_safe_cloudflare_codes(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        for status, code, expected in [
+            (400, 5004, "Cloudflare 400 / 5004"),
+            (403, "5035", "paid Workers plan"),
+            (429, 3040, "model is busy"),
+            (429, 3036, "Daily free AI quota"),
+            (400, "private", "Cloudflare 400)"),
+        ]:
+            cf.return_value.status_code = status
+            cf.return_value.json.return_value = {"errors": [{"code": code, "message": "private prompt"}]}
+            with self.assertLogs("app.services.stability_processor", level="WARNING") as logs:
+                response = self.client.post("/edit/ai", data={
+                    "prompt": "private prompt", "file": (self.sample_png(), "private.png"),
+                })
+            self.assertIn(expected, response.json["error"])
+            self.assertNotIn("private", response.json["error"] + str(logs.output))
+        poll.assert_not_called()
+
     def test_ai_edit_errors_never_send_a_photo_to_backup(self):
         self.sign_in()
         cf, poll = self.mock_image_providers()

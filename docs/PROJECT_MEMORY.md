@@ -6,7 +6,7 @@ Local viewer Links tab verified with mock clicks and masking. Preview URL pinned
 
 **[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin. Verify tools and History through signed-in preview.
 
-Generate has From text, Create variation (caption first) and Edit photo (direct [Klein](connections/cloudflare.md), download only). Styles lead prompts. Progress shows settings and elapsed time. 79 tests and desktop/touch mocks passed. Live style quality pending. Earlier Klein recolor passed. Imagga struggled with geometric art.
+Generate has From text, Create variation (caption first) and Edit photo (direct [Klein](connections/cloudflare.md), download only). Styles lead prompts. Progress shows settings and elapsed time. 81 tests and desktop/touch mocks passed. Klein synthetic wide edits both succeeded and flagged output. Safe error codes added. Live style quality pending. Earlier Klein recolor passed. Imagga struggled with geometric art.
 
 Hosted OCR needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Offline restart verified. Live mount pending.
 

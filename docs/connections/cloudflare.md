@@ -35,3 +35,8 @@ The browser renders a still PNG with a maximum edge of 496 pixels and a white fi
 The preview uses Cloudflare only. There is no automatic retry, Pollinations fallback, Cloudinary copy or History entry for this action. Other tools retain their own storage behavior. **Discard** cannot undo a request or return its quota. See [shared daily pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/). The app also limits this route to five attempts per IP per five minutes per process. A multi-worker deployment needs shared rate limiting.
 
 Run `.\venv\Scripts\python.exe -m unittest discover -s tests -k ai_edit -q` and `.\venv\Scripts\python.exe -m scripts.preview_ui --ai-edit-only` for offline checks. The latter uses Edge and a mock result. For one live check, use a synthetic card with a red circle and black square. Ask to change just the circle to blue. This uses provider quota. The live route returned a 1,024 × 688 PNG with a blue circle, black square and white background on the test card. If access fails, check the token scope, account and remaining quota before retrying.
+
+
+### Diagnosing rejected edits
+
+Check the Cloudflare status and numeric code shown in the editor. The app maps several rejections to HTTP 422. Logs include the upstream status, code and an output flag indicator without the raw response or prompt. A safety message appears only when Cloudflare explicitly reports a flagged output. Code 3030 alone is inconclusive. In live testing, identical synthetic wide inputs produced both a valid image and a flagged result. No automatic retry occurs. For quota and capacity errors see [Workers AI errors](https://developers.cloudflare.com/workers-ai/platform/errors/).
