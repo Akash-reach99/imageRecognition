@@ -45,7 +45,7 @@ If the GitHub connection is ever missing from the linked project, verify the rep
 
 ## Preview environment
 
-All 12 settings for the database, session signing, email, photo storage, Cloudflare and Imagga were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder.
+The 15 settings cover the database, session signing, email, photo storage, Cloudflare, Imagga, Groq, Gemini and Pollinations. Keep them sensitive and scoped to Preview. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder. New settings apply on the next deployment.
 
 Live checks from the laptop confirmed Supabase access through the preview configuration, SMTP login, Cloudinary private upload and recovery with cleanup, Cloudflare generation and AI editing. Imagga returned tags but missed the subject. These checks used local provider credentials. Test image operations and History in a signed-in Vercel session separately.
 
@@ -62,8 +62,10 @@ For a bulk import, use a private `.env.preview` file containing only the three r
 | [Cloudinary](cloudinary.md) | Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` together for photo storage. |
 | [Cloudflare](cloudflare.md) | Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for AI Edit and generation. |
 | [Imagga](imagga.md) | Set `IMAGGA_API_KEY` and `IMAGGA_API_SECRET` for tags. |
+| Captions | Configure [Groq](groq.md) with `GROQ_API_KEY` and [Gemini](gemini.md) with `GEMINI_API_KEY` for fallback. |
+| Generation fallback | Configure [Pollinations](pollinations.md) with `POLLINATIONS_API_KEY`. |
 
-Preview currently omits [Groq](groq.md) and [Gemini](gemini.md) captions and the [Pollinations](pollinations.md) generation fallback. Use fresh credentials before enabling these integrations.
+All three passed local read-only authentication. Rotate their credentials before a public release. [Hugging Face](hugging-face.md) remains disabled in Preview after its identity check returned HTTP 401. Verify a replacement token before adding it.
 
 The entrypoint enables preview mode automatically. Neither the laptop `DATABASE_URL` nor an OCR disk path is needed. [Upload exclusions](../../.vercelignore) keep laptop settings, private media, weights and the full dependency file out of the CLI upload. Check the [Flask build](https://vercel.com/docs/frameworks/backend/flask) logs for the selected entrypoint, headless OpenCV and the actual bundle size. If the builder pulls PyTorch, check the root directory and dependency selection before retrying.
 

@@ -4,7 +4,7 @@
 
 Local viewer Links tab verified with mock clicks and masking. Preview URL pinned.
 
-**[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Twelve Preview-only secrets. Captions and Pollinations await fresh keys. No hosted admin provisioned. Live provider tests ran from the laptop. Next verify image tools through the signed-in preview and reopen History.
+**[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin. Verify tools and History through signed-in preview.
 
 AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Live generation and recolor passed. Imagga returned inaccurate tags for a geometric sailboat.
 
