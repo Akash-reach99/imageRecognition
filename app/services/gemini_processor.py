@@ -109,20 +109,9 @@ def generate_prompt_from_image(image_path, prompt_type="describe", target_style=
         if prompt_type == "recreate":
             # If a style is selected, we change the instruction significantly
             if target_style and target_style != "none":
-                prompt_text = (
-                    f"Create a prompt to RECREATE this EXACT image in specified style.\n\n"
-                    f"TARGET STYLE: {target_style}\n\n"
-                    f"CRITICAL INSTRUCTION: Start the prompt with the style keywords.\n"
-                    f"Format: '{target_style} style, [style keywords], [subject], [action], [context]'\n\n"
-                    f"Requirements:\n"
-                    f"1. **START** with: '{target_style} style, ' followed by 3-4 specific art style keywords (e.g. 'pixel art, 8-bit, blocky' or 'anime, clean lines, cel shaded' or 'cyberpunk, neon, futuristic' or 'oil painting, textured brushstrokes').\n"
-                    f"2. Main subject with PRECISE location and ORIGINAL COLORS.\n"
-                    f"3. All objects with spatial relationships.\n"
-                    f"4. Background and Lighting matching original.\n"
-                    f"5. NO explanations. Comma-separated keywords only.\n\n"
-                    f"Example Output: {target_style} style, thick impasto strokes, expressive, golden retriever on red truck, sunset lighting, high contrast\n"
-                    f"Example Output (Anime): {target_style} style, studio ghibli, vibrant colors, detailed line art, cel shaded, [subject]..."
-                )
+                from app.services.image_styles import SUBJECT_DESCRIPTION
+
+                prompt_text = SUBJECT_DESCRIPTION
             else:
                 # Default "Recreation" prompt
                 prompt_text = (

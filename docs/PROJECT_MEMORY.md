@@ -6,7 +6,7 @@ Local viewer Links tab verified with mock clicks and masking. Preview URL pinned
 
 **[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin. Verify tools and History through signed-in preview.
 
-AI Edit sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Live generation and recolor passed. Imagga returned inaccurate tags for a geometric sailboat.
+Generate has From text, Create variation (caption first) and Edit photo (direct [Klein](connections/cloudflare.md), download only). Styles lead prompts. Progress shows settings and elapsed time. 79 tests and desktop/touch mocks passed. Live style quality pending. Earlier Klein recolor passed. Imagga struggled with geometric art.
 
 Hosted OCR needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Offline restart verified. Live mount pending.
 
@@ -22,7 +22,7 @@ Flask image workspace for desktop and Android browsers. Priorities are speed, st
 
 Implement one change, test it, update memory, review for private or unrelated files, commit descriptively, push to the existing GitHub repository and verify the remote commit. Report pending work.
 
-- Startup supports Wi-Fi links and quieter request logs. Both HTTP listeners were tested on a temporary port. The earlier preview helper was also tested on a phone.
+- Wi-Fi links and quieter logs tested.
 - `scripts/check_keys.py` defaults to offline checks. Keep individual account results private.
 - `static/js/ai-text.js` builds Analyzer and saved Q&A with DOM nodes. Marked supplies tokens only. Escape report values in `app/routes/reports.py`.
 - Standard launch from PowerShell is `.\venv\Scripts\python.exe app.py`. Ctrl+C stops both listeners. Optional `WIFI_PREVIEW_NETWORK` is local configuration for trusted Wi-Fi. Debug stays laptop-only. Check running processes when asked, never infer port status from this note.

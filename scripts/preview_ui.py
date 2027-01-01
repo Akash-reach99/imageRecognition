@@ -15,6 +15,74 @@ from werkzeug.serving import make_server
 SAMPLE_ANSWER = '**Blue & gold** with "quotes" and <small>literal</small>\n\n- One\n- Two'
 
 
+def check_generator(page, tmp):
+    """Exercise all generation paths with intercepted responses and a real picker."""
+    page.set_default_timeout(6500)
+    page.goto("/generate")
+    page.click("#photo-tab")
+    page.press("#photo-tab", "ArrowRight")
+    assert page.get_attribute("#direct-tab", "aria-selected") == "true"
+    page.click("[data-sample]")
+    page.wait_for_selector("#image-upload-preview")
+    assert page.is_hidden("#model-provider") and page.is_hidden(".size-options")
+    assert page.is_disabled("#generate-submit-btn")
+    page.select_option("#image-style", "cyberpunk")
+    assert page.is_enabled("#generate-submit-btn")
+    page.click(".edit-ideas button:first-child")
+    pending = []
+    with page.expect_request("**/edit/ai") as edit:
+        page.route("**/edit/ai", lambda route: pending.append(route))
+        page.click("#generate-submit-btn")
+    page.locator("#generation-busy").wait_for()
+    assert "Klein" in page.inner_text("#job-summary")
+    assert "Cyberpunk" in page.inner_text("#job-summary")
+    page.click("#job-details summary")
+    assert "golden hour" in page.inner_text("#job-copy")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    body = edit.value.post_data_buffer
+    assert b"reference.png" in body and b"cyberpunk" in body and b"init_image" not in body
+    assert b"model_provider" not in body and b"alpine-drive.jpg" not in body
+    if "--screens" in sys.argv:
+        page.locator("#image-stage").screenshot(path=f"instance/job-{page.viewport_size['width']}.png")
+    pending.pop().fulfill(path=str(Path(tmp) / "sample.png"), content_type="image/png")
+    page.locator("#generated-image").wait_for()
+    assert "Klein" in page.inner_text("#result-meta")
+    assert page.is_visible("#another")
+    assert page.is_hidden("#view-history") and page.is_visible("#view-reference")
+    with page.expect_download() as download:
+        page.click("#download-generated-image-btn")
+    assert download.value.suggested_filename == "edited-photo.png"
+    page.click("#photo-tab")
+    assert page.is_visible("#model-provider") and page.is_hidden("#edit-instruction")
+    page.route("**/generate-image-from-image", lambda route: route.fulfill(json={
+        "generated_image_url": "/uploads/sample.png", "model_provider": "cloudflare_flux",
+        "original_image_url": "/uploads/sample.png", "history_id": 1,
+    }))
+    with page.expect_request("**/generate-image-from-image") as variation:
+        page.click("#generate-submit-btn")
+    assert b"alpine-drive.jpg" in variation.value.post_data_buffer
+    assert b"golden hour" not in variation.value.post_data_buffer
+    page.locator("#view-history").wait_for()
+    page.click("#text-tab")
+    page.fill("#prompt", "a bird")
+    page.route("**/generate-image", lambda route: route.fulfill(json={
+        "image_url": "/uploads/sample.png", "model_provider": "cloudflare_flux",
+    }))
+    with page.expect_request("**/generate-image") as generation:
+        page.click("#generate-submit-btn")
+    assert b"init_image" not in generation.value.post_data_buffer
+    page.locator("#generation-busy").wait_for(state="hidden")
+    page.click("#direct-tab")
+    assert page.get_attribute("#direct-tab", "aria-selected") == "true"
+    assert page.is_hidden("#another") and page.is_visible("#download-generated-image-btn")
+    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if "--screens" in sys.argv:
+        page.wait_for_timeout(300)
+        page.screenshot(path=f"instance/generator-{page.viewport_size['width']}.png", full_page=True)
+    print("Generator checks passed", page.viewport_size["width"])
+
+
 def check_ai_text(page):
     """Exercise the live and saved rendering paths without contacting a provider."""
     page.goto("/analyzer")
@@ -443,6 +511,14 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
+            if "--generator-only" in sys.argv:
+                page.set_viewport_size({"width": 1440, "height": 920})
+                check_generator(page, tmp)
+                touch = touch_preview()
+                touch.set_viewport_size({"width": 320, "height": 720})
+                check_generator(touch, tmp)
+                assert not errors, errors
+                return
             if "--vercel-only" in sys.argv:
                 page.goto("/analyzer#objects")
                 page.click("[data-tasks=all]")

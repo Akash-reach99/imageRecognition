@@ -381,6 +381,27 @@ class AppTests(unittest.TestCase):
         cloudinary_helper.upload_image.assert_not_called()
         self.assertEqual(set(folder.iterdir()), before)
 
+    def test_direct_edit_uses_reference_and_style_without_caption(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        with patch("app.routes.generation.generate_prompt_from_image") as describe:
+            result = self.client.post("/edit/ai", data={
+                "file": (self.sample_png((300, 200)), "sample.png"),
+                "prompt": "Keep the fence", "style": "cyberpunk",
+            })
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.mimetype, "image/png")
+            prompt = cf.call_args.kwargs["data"]["prompt"]
+            self.assertIn("Keep the fence", prompt)
+            self.assertIn("cyan and magenta", prompt)
+            self.assertIn("input_image_0", cf.call_args.kwargs["files"])
+            self.assertEqual(self.client.post("/edit/ai", data={
+                "file": (self.sample_png(), "test.png"), "prompt": "Blue", "style": "bad"
+            }).status_code, 400)
+            cf.assert_called_once()
+            describe.assert_not_called()
+            poll.assert_not_called()
+
     def test_ai_edit_rejects_invalid_inputs_before_inference(self):
         cf, _ = self.mock_image_providers()
         self.assertEqual(self.client.post("/edit/ai").status_code, 302)
@@ -594,7 +615,7 @@ class AppTests(unittest.TestCase):
             patch(
                 "app.routes.generation.generate_image_from_prompt",
                 side_effect=RuntimeError("upstream secret"),
-            ),
+            ) as render,
         ):
             for color in ("blue", "blue", "red"):
                 stream = io.BytesIO()
@@ -602,11 +623,13 @@ class AppTests(unittest.TestCase):
                 stream.seek(0)
                 response = self.client.post(
                     "/generate-image-from-image",
-                    data={"init_image": (stream, "photo.png"), "regenerate": "true"},
+                    data={"init_image": (stream, "photo.png"), "regenerate": "true", "style": "anime"},
                 )
                 self.assertEqual(response.status_code, 500)
                 self.assertNotIn(b"upstream secret", response.data)
             self.assertEqual(describe.call_count, 2)
+            for call in render.call_args_list:
+                self.assertRegex(call.args[0], r"anime illustration.*example$")
             self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("img2img_src*")))
 
     def test_generated_results_and_reference_are_private(self):

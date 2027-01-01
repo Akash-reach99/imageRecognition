@@ -10,6 +10,7 @@ from app import app
 from app.images import valid_upload
 from app.services import gemini_processor, groq_processor
 from app.services.ai_provider import generate_prompt_from_image, get_ai_text_prompt
+from app.services.image_styles import STYLE_PRESETS, styled_prompt
 from app.services.media import (
     MediaStorageError,
     require_media_storage,
@@ -21,18 +22,6 @@ from app.services.stability_processor import (
     GenerationError,
     generate_image_from_prompt,
 )
-
-STYLE_PRESETS = {
-    "cinematic": ", cinematic lighting, shallow depth of field, dramatic atmosphere, wide angle",
-    "anime": ", anime style, vibrant colors, detailed line art, cel shaded",
-    "photorealistic": ", raw photo, highly detailed, ultra-realistic, professional photography, sharp focus, f/1.8",
-    "digital-art": ", digital art, concept art, highly detailed, smooth, vibrant, illustration",
-    "oil-painting": ", oil painting, textured canvas, heavy brush strokes, classical art style, impressionist",
-    "cyberpunk": ", cyberpunk, neon lights, futuristic, sci-fi, dark atmosphere, highly detailed, synthwave",
-    "low-poly": ", low poly, isometric, blender render, 3d, minimalistic, flat shading, pastel colors",
-    "pixel-art": ", pixel art, 16-bit, retro game style, dithering, limited palette",
-}
-
 
 FORMATS = {"square": (1024, 1024), "portrait": (768, 1024), "landscape": (1024, 768)}
 
@@ -65,7 +54,7 @@ def _reference_prompt(path, style):
         digest = hashlib.sha256()
         for chunk in iter(lambda: source.read(65536), b""):
             digest.update(chunk)
-    identity = f"{current_user.id}:{style}:{digest.hexdigest()}"
+    identity = f"v2:{current_user.id}:{style}:{digest.hexdigest()}"
     last = session.get("last_reference", {})
     if last.get("id") == identity and request.form.get("regenerate") == "true":
         return last["prompt"]
@@ -148,7 +137,7 @@ def _generate(reference=None):
             reference.save(ref_path)
             ref_url = f"/uploads/{ref_path.name}"
             prompt = _reference_prompt(ref_path, style)
-        full_prompt = prompt + STYLE_PRESETS.get(style, "")
+        full_prompt = styled_prompt(prompt, style)
         filename, used_provider = generate_image_from_prompt(
             full_prompt,
             app.config["GENERATED_FOLDER"],

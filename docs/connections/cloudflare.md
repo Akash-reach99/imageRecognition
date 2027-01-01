@@ -26,6 +26,8 @@ In **Auto**, missing configuration, connection failures, timeouts and selected s
 
 ## Edit a photo with FLUX.2 Klein 4B
 
+In **Generate → Edit photo**, choose a photo and give an instruction or select a style. The browser sends a PNG copy (longest edge up to 496 px) through Flask to Klein. No caption or fallback provider is involved. Download the result before leaving or generating again. Direct edits skip History. **Create variation** instead describes the photo first and generates a new image from that description. Run `python -m scripts.preview_ui --generator-only` for offline browser checks.
+
 The [editor](../../app/routes/editor.py) uses the same two backend settings. No extra key is required. Choose **Edit → Try sample → AI Edit**. Describe a change or choose a prompt idea. **Preview AI edit** sends the visible crop and prompt through Flask to [FLUX.2 Klein 4B](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/). Review **Before** and **After**, then **Discard** or **Use edit**. Save with **Download PNG** before leaving the page.
 
 The browser renders a still PNG with a maximum edge of 496 pixels and a white fill behind transparent areas. Flask strips metadata and sends one [multipart reference](https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/) named `input_image_0`. The output request uses a 1,024-pixel long edge and rounds the other edge to a multiple of 16. Choose a crop between 1:4 and 4:1. Small details, faces and lettering can change.

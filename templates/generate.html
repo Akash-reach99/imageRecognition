@@ -12,15 +12,16 @@
     {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper image-tools">
         <div class="studio-title">
-            <div><h1>Image generator</h1><p>Start with a description or use a photo as inspiration.</p></div>
+            <div><h1>Image generator</h1><p>Start with text, reimagine a photo or edit it directly.</p></div>
             <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
         <div class="studio-columns">
             <article class="controls-card">
-                <form id="generate-form" action="{{ url_for('generate_image_api') }}" data-reference="{{ url_for('generate_image_from_image_api') }}">
+                <form id="generate-form" action="{{ url_for('generate_image_api') }}" data-edit="{{ url_for('edit_ai') }}" data-reference="{{ url_for('generate_image_from_image_api') }}">
                     <div class="mode-tabs" role="tablist" aria-label="Image source">
                         <button type="button" id="text-tab" role="tab" data-tab="text-to-image" aria-selected="true" aria-controls="text-panel"><i class="fa-solid fa-pen-nib"></i> From text</button>
-                        <button type="button" id="photo-tab" role="tab" data-tab="image-to-image" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-regular fa-image"></i> From photo</button>
+                        <button type="button" id="photo-tab" role="tab" data-tab="image-to-image" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-regular fa-image"></i> Create variation</button>
+                        <button type="button" id="direct-tab" role="tab" data-tab="edit-photo" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-solid fa-wand-magic-sparkles"></i> Edit photo</button>
                     </div>
                     <div role="tabpanel" id="text-panel" aria-labelledby="text-tab">
                         <div class="label-line">
@@ -35,10 +36,20 @@
                     </div>
                     <div role="tabpanel" id="photo-panel" aria-labelledby="photo-tab" hidden>
                         {{ picker(true) }}
-                        <p class="fine">AI describes the photo to create a new variation. Details may change.</p>
+                        <p class="fine" id="variation-note">AI describes your photo, then generates a new image from that description. Details may change.</p>
+                        <div id="direct-controls" hidden>
+                            <label for="edit-instruction">What should change?</label>
+                            <textarea id="edit-instruction" aria-describedby="edit-tip" rows="3" maxlength="600" placeholder="Change the sky to sunset. Keep the subject and framing." required disabled></textarea>
+                            <p class="fine" id="edit-tip">Describe a change, pick an idea or choose a style below.</p>
+                            <div class="edit-ideas" aria-label="Suggested edits">
+                                <button type="button" data-change="Change the lighting to warm golden hour. Keep the subject and framing.">Golden hour</button>
+                                <button type="button" data-change="Blur the background softly. Keep the main subject sharp and unchanged.">Blur background</button>
+                                <button type="button" data-change="Remove distracting clutter in the background. Preserve the main subject.">Clean up</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="selectors">
-                        <label>Model
+                        <label id="model-label">Model
                             <select id="model-provider" name="model_provider">
                                 <option value="auto">Auto</option>
                                 <option value="cloudflare_flux">Cloudflare FLUX</option>
@@ -47,6 +58,7 @@
                                 <option value="huggingface">Hugging Face</option>
                             </select>
                         </label>
+                        <div id="direct-model" hidden><small>Image-to-image</small><strong>FLUX.2 Klein</strong></div>
                         <label>Style
                             <select name="style" id="image-style">
                                 {% for value,label in [('none','No preset'),('photorealistic','Photo'),('cinematic','Cinematic'),('digital-art','Illustration'),('anime','Anime'),('oil-painting','Oil painting'),('cyberpunk','Cyberpunk'),('low-poly','Low poly'),('pixel-art','Pixel art')] %}
@@ -55,6 +67,7 @@
                             </select>
                         </label>
                     </div>
+                    <p class="fine" id="style-note" hidden></p>
                     <fieldset class="size-options">
                         <legend>Image shape</legend>
                         {% for value,label,ratio in [('square','Square','1:1'), ('portrait','Portrait','3:4'), ('landscape','Landscape','4:3')] %}
@@ -122,9 +135,15 @@
                         <a id="view-history" hidden>History</a>
                     </div>
                 </div>
-                <div class="busy-panel" id="generation-busy" role="status" hidden>
-                    <i class="fa-solid fa-spinner fa-spin"></i><strong>Creating your image…</strong>
-                    <small>Keep this page open. The result will appear here.</small>
+                <div class="busy-panel" id="generation-busy" hidden>
+                    <div class="job-card">
+                        <div class="job-head"><span id="job-mode"></span><time id="job-time" aria-live="off">0s</time></div>
+                        <h2 id="job-phase" aria-live="polite"></h2>
+                        <div class="job-summary" id="job-summary"></div>
+                        <div class="job-meter" role="progressbar" aria-label="Image request"><span></span></div>
+                        <details id="job-details"><summary>View request</summary><p id="job-copy"></p></details>
+                        <small>Keep this tab open. Timing depends on the model.</small>
+                    </div>
                 </div>
             </article>
         </div>
