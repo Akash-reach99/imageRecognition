@@ -14,7 +14,7 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. Pushing to `main` could replace this page. Pushes to `preview/vercel` deploy the Flask app with Preview secrets.
 
-In Vercel **Deployments**, select the latest ready Preview for that branch and open it while signed in. An anonymous request redirected to Vercel authentication. The first build failed at runtime looking for psycopg. The replacement explicitly selects psycopg2. Local home and login checks passed. Confirm both pages on the host before testing accounts. Prefer a signed-in browser because the CLI curl command can create persistent automation access.
+In Vercel **Deployments**, select the latest ready Preview for that branch and open it while signed in. Anonymous requests redirect to Vercel authentication. The preview explicitly selects psycopg2. Hosted signup succeeded after the verification email was found in Spam. Prefer a signed-in browser because the CLI curl command can create persistent automation access.
 
 To reproduce the temporary page, use an empty folder outside the application source. Copy the linked project's ignored `.vercel/project.json` there. Put `landing/index.html`, `static/showcase/alpine-drive.jpg` and `static/showcase/alpine-cutout.png` together under `.vercel/output/static/`. Use this `.vercel/output/config.json` file.
 
@@ -45,7 +45,9 @@ If the GitHub connection is ever missing from the linked project, verify the rep
 
 ## Preview environment
 
-All 12 settings for the database, session signing, email, photo storage, Cloudflare and Imagga were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder. Local checks confirmed provider authentication without sending mail, uploading images or generating content. Hosted tests are pending.
+All 12 settings for the database, session signing, email, photo storage, Cloudflare and Imagga were verified as sensitive and scoped only to Preview. Production and Development were empty. No manual import is needed for the existing project. To check the names and scopes again, use `npx.cmd vercel env ls` in the linked folder.
+
+Live checks from the laptop confirmed Supabase access through the preview configuration, SMTP login, Cloudinary private upload and recovery with cleanup, Cloudflare generation and AI editing. Imagga returned tags but missed the subject. These checks used local provider credentials. Test image operations and History in a signed-in Vercel session separately.
 
 For subsequent preview builds, add individual values under **Environment Variables** for **Preview**. Preview-only settings are unavailable to the first deployment. Keep test credentials separate from production credentials. Never upload the laptop's entire environment file.
 

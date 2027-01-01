@@ -18,6 +18,8 @@ IMAGGA_API_SECRET=YOUR_IMAGGA_SECRET
 
 ## Verify the actual feature
 
+The live API returned pyramid, symbol and sign for a drawing of a sailboat. The strongest confidence was 48.16%. Treat tags as suggestions and judge relevance separately from request success.
+
 Use a synthetic picture of a bicycle. Clear the other Analyzer tasks, select **Auto tags** and run the analysis. Look for relevant keywords in the results. This test sends the image to Imagga, may use quota and can also create a [Cloudinary copy](cloudinary.md).
 
 If the usage check works but tags are missing, check access to uploads and tagging separately. Review the provider's remaining allowance and try a clear image with one obvious subject.
