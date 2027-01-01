@@ -1,5 +1,5 @@
 /* Shared Generate and Edit workspace */
-body.page-edit main.image-tools { max-width:1180px }
+body.page-generate main.image-tools { max-width:1180px }
 .image-tools .studio-title { margin-bottom:24px }
 .image-tools .studio-columns {
     display:grid; grid-template-columns:minmax(0, .96fr) minmax(0,1.04fr);
@@ -252,7 +252,14 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
 
 /* Generate: three inputs share one output stage. */
 .page-generate .image-tools [hidden] { display:none !important }
-.page-generate .mode-tabs { grid-template-columns:1fr 1.4fr 1fr }
+#studio-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:20px }
+#studio-tabs button { min-height:46px; font-weight:650 }
+#open-editor { width:100%; margin-top:10px }
+#edit-source { margin-top:10px }
+@media (max-width:640px) {
+    #studio-tabs { grid-template-columns:1fr 1fr; margin-bottom:14px }
+    #studio-tabs button { font-size:.88rem }
+}
 .page-generate .mode-tabs button { line-height:1.25; min-width:0; padding:8px 3px }
 .page-generate #direct-controls { margin:14px 0 }
 .page-generate #edit-instruction { resize:vertical; min-height:84px }

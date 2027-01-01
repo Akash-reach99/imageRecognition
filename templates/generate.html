@@ -3,26 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image generator &middot; AI Image Suite</title>
+    <title>Generate &amp; Edit &middot; AI Image Suite</title>
     {% include '_head.html' %}
     <link rel="stylesheet" href="{{ url_for('static',filename='css/image-tools.css') }}">
 </head>
-<body class="page-generate">
+<body class="page-generate" data-studio-url="{{ url_for('generate') }}" data-start-editor="{{ 1 if request.endpoint == 'edit' else 0 }}">
     {% include '_nav.html' %}
     {% from '_picker.html' import picker %}
     <main id="content" class="container page-wrapper image-tools">
         <div class="studio-title">
-            <div><h1>Image generator</h1><p>Start with text, reimagine a photo or edit it directly.</p></div>
+            <div><h1>Generate &amp; Edit</h1><p>Create an image or fine-tune a photo in one place.</p></div>
             <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
         </div>
-        <div class="studio-columns">
+        <div class="mode-tabs" id="studio-tabs" role="tablist" aria-label="Generate and edit tools">
+            <button type="button" id="text-tab" role="tab" data-tab="text-to-image" aria-selected="true" aria-controls="text-panel"><i class="fa-solid fa-pen-nib"></i> From text</button>
+            <button type="button" id="photo-tab" role="tab" data-tab="image-to-image" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-regular fa-image"></i> Create variation</button>
+            <button type="button" id="direct-tab" role="tab" data-tab="edit-photo" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-solid fa-wand-magic-sparkles"></i> AI edit</button>
+            <button type="button" id="editor-tab" role="tab" aria-selected="false" aria-controls="editor-panel" tabindex="-1"><i class="fa-solid fa-crop-simple"></i> Photo editor</button>
+        </div>
+        <div class="studio-columns" id="generator-panel">
             <article class="controls-card">
                 <form id="generate-form" action="{{ url_for('generate_image_api') }}" data-edit="{{ url_for('edit_ai') }}" data-reference="{{ url_for('generate_image_from_image_api') }}">
-                    <div class="mode-tabs" role="tablist" aria-label="Image source">
-                        <button type="button" id="text-tab" role="tab" data-tab="text-to-image" aria-selected="true" aria-controls="text-panel"><i class="fa-solid fa-pen-nib"></i> From text</button>
-                        <button type="button" id="photo-tab" role="tab" data-tab="image-to-image" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-regular fa-image"></i> Create variation</button>
-                        <button type="button" id="direct-tab" role="tab" data-tab="edit-photo" aria-selected="false" aria-controls="photo-panel" tabindex="-1"><i class="fa-solid fa-wand-magic-sparkles"></i> Edit photo</button>
-                    </div>
                     <div role="tabpanel" id="text-panel" aria-labelledby="text-tab">
                         <div class="label-line">
                             <label for="prompt">Describe your image</label>
@@ -36,6 +37,7 @@
                     </div>
                     <div role="tabpanel" id="photo-panel" aria-labelledby="photo-tab" hidden>
                         {{ picker(true) }}
+                        <button type="button" class="text-action" id="edit-source" hidden><i class="fa-solid fa-crop-simple"></i> Crop or resize this photo</button>
                         <p class="fine" id="variation-note">AI describes your photo, then generates a new image from that description. Details may change.</p>
                         <div id="direct-controls" hidden>
                             <label for="edit-instruction">What should change?</label>
@@ -119,6 +121,7 @@
                         <button id="download-generated-image-btn" class="primary-image"><i class="fa-solid fa-download"></i> Download</button>
                         <button id="edit-generated-image-btn" class="soft-action" aria-controls="quick-edit" aria-expanded="false"><i class="fa-solid fa-sliders"></i> Quick edit</button>
                     </div>
+                    <button type="button" id="open-editor" class="soft-action"><i class="fa-solid fa-crop-simple"></i> Open in photo editor</button>
                     <div id="quick-edit" hidden>
                         <label for="overlay">Add text</label>
                         <input id="overlay" maxlength="90" placeholder="Optional caption">
@@ -148,7 +151,11 @@
             </article>
         </div>
         <p class="visually-hidden" role="status" id="generate-status"></p>
+        <div role="tabpanel" id="editor-panel" aria-labelledby="editor-tab" hidden>
+            {% include '_photo_editor.html' %}
+        </div>
     </main>
+    <script src="{{ url_for('static',filename='js/edit.js') }}"></script>
     <script src="{{ url_for('static',filename='js/generate.js') }}"></script>
 </body>
 </html>

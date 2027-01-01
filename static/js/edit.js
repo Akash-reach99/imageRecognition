@@ -311,6 +311,13 @@
         } finally {
             start.inert = false;
         }
+    }, start);
+    get('editor-panel').addEventListener('open-photo', event => {
+        if (editor.inert || start.inert) return;
+        if (!editor.hidden && !confirm('Replace your current editor work? Download it first if you want to keep it.')) return;
+        if (!editor.hidden) get('start-over-edit-btn').click();
+        get('editor-tab').click();
+        picker.select(event.detail);
     });
     get('start-over-edit-btn').onclick = () => {
         picker.clear();

@@ -1,20 +1,3 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Photo editor &middot; AI Image Suite</title>
-    {% include '_head.html' %}
-    <link rel="stylesheet" href="{{ url_for('static',filename='css/image-tools.css') }}">
-</head>
-<body class="page-edit">
-    {% include '_nav.html' %}
-    {% from '_picker.html' import picker %}
-    <main id="content" class="container page-wrapper image-tools">
-        <div class="studio-title">
-            <div><h1>Photo editor</h1><p>Crop, resize{% if not config.VERCEL_PREVIEW %}, remove a background{% endif %} or describe an AI edit.</p></div>
-            <button type="button" data-find-tools class="studio-switch"><i class="fa-solid fa-grip"></i> Switch tool</button>
-        </div>
         <div class="studio-columns cutout-columns" id="editor-start">
             <article id="upload-article-edit" class="controls-card">
                 <h2>Your photo</h2>
@@ -25,8 +8,8 @@
             <article id="edit-results-section" tabindex="-1">
                 <div class="stage-title"><h2>Background removal</h2><small>{{ 'Full app sample' if config.VERCEL_PREVIEW else 'Sample photo' }}</small></div>
                 <div class="comparison">
-                    <img id="image-before" src="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}" alt="Original photo">
-                    <img id="image-after" src="{{ url_for('static',filename='showcase/alpine-cutout.png') }}" alt="Background removed">
+                    <img id="image-before" loading="lazy" src="{{ url_for('static',filename='showcase/alpine-drive.jpg') }}" alt="Original photo">
+                    <img id="image-after" loading="lazy" src="{{ url_for('static',filename='showcase/alpine-cutout.png') }}" alt="Background removed">
                     <span aria-hidden="true"><i class="fa-solid fa-arrows-left-right"></i></span>
                     <input type="range" id="split" min="0" max="100" value="50" aria-label="Amount of original photo visible">
                 </div>
@@ -116,7 +99,3 @@
                 <div id="error-message" role="alert" class="studio-error" hidden></div>
             </article>
         </div>
-    </main>
-    <script src="{{ url_for('static',filename='js/edit.js') }}"></script>
-</body>
-</html>

@@ -10,8 +10,8 @@
     const canvas = byId('image-editor-canvas');
     const edit = byId('edit-generated-image-btn');
     const provider = byId('model-provider');
-    const tabs = [...form.querySelectorAll('[role=tab]')];
-    const ideas = [...document.querySelectorAll('[data-idea]')];
+    const tabs = [...byId('studio-tabs').querySelectorAll('[role=tab]')];
+    const ideas = [...byId('inspiration').querySelectorAll('[data-idea]')];
     const status = byId('generate-status');
     const modelNotes = {
         cloudflare_flux: 'Cloudflare FLUX.1 Schnell only. Uses your Workers AI allowance.',
@@ -35,6 +35,8 @@
     let photo = false, direct = false, resultMode, file, busy = false, previousText = '', previousFile, idea = 0;
 
     function update() {
+        byId('edit-source').hidden = !file;
+        byId('studio-tabs').inert = busy;
         submit.disabled = busy || (photo ? !file : !prompt.value.trim()) ||
             (direct && !instruction.value.trim() && style.value === 'none');
         submit.querySelector('span').textContent = busy ? 'Working…' :
@@ -61,7 +63,10 @@
     function mode() {
         direct = location.hash === '#edit-photo';
         photo = direct || location.hash === '#photo';
-        const current = direct ? 'direct-tab' : photo ? 'photo-tab' : 'text-tab';
+        const editing = location.hash === '#editor';
+        byId('editor-panel').hidden = !editing;
+        byId('generator-panel').hidden = editing;
+        const current = editing ? 'editor-tab' : direct ? 'direct-tab' : photo ? 'photo-tab' : 'text-tab';
         for (const tab of tabs) {
             const selected = tab.id === current;
             tab.setAttribute('aria-selected', selected);
@@ -82,7 +87,7 @@
         mode();
     }
     tabs.forEach((tab, i) => {
-        tab.onclick = () => switchMode(['#write','#photo','#edit-photo'][i]);
+        tab.onclick = () => switchMode(['#write','#photo','#edit-photo','#editor'][i]);
         tab.onkeydown = event => {
             if (['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) {
                 event.preventDefault();
@@ -107,10 +112,32 @@
         file = selected;
         showError();
         update();
-    });
+    }, form);
+    function openEditor(photoFile) {
+        byId('editor-panel').dispatchEvent(new CustomEvent('open-photo', {detail:photoFile}));
+    }
+    byId('edit-source').onclick = () => openEditor(file);
+    byId('open-editor').onclick = async () => {
+        try {
+            const output = canvas.hidden ? document.createElement('canvas') : canvas;
+            if (canvas.hidden) {
+                output.width = image.naturalWidth;
+                output.height = image.naturalHeight;
+                output.getContext('2d').drawImage(image,0,0);
+            }
+            const png = await new Promise(resolve => output.toBlob(resolve,'image/png'));
+            if (!png) throw Error();
+            openEditor(new File([png], 'result.png', {type:'image/png'}));
+        } catch {
+            showError('Could not open this result in the editor. Download it first.');
+        }
+    };
     prompt.oninput = update;
     provider.onchange = update;
     form.querySelectorAll('[name="aspect"]').forEach(option => option.addEventListener('change', update));
+    if (document.body.dataset.startEditor === '1') {
+        history.replaceState(null, '', document.body.dataset.studioUrl + location.search + '#editor');
+    }
     mode();
 
     function selectIdea(index) {

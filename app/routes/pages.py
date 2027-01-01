@@ -77,4 +77,4 @@ def generate():
 @app.route("/edit")
 @login_required
 def edit():
-    return render_template("edit.html")
+    return render_template("generate.html")

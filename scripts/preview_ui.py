@@ -19,6 +19,9 @@ def check_generator(page, tmp):
     """Exercise all generation paths with intercepted responses and a real picker."""
     page.set_default_timeout(6500)
     page.goto("/generate")
+    assert page.locator("#suite-links a[href='/generate']").count() == 1
+    assert page.locator("#suite-links a[href='/edit']").count() == 0
+    assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length")
     page.click("#photo-tab")
     page.press("#photo-tab", "ArrowRight")
     assert page.get_attribute("#direct-tab", "aria-selected") == "true"
@@ -52,6 +55,19 @@ def check_generator(page, tmp):
     with page.expect_download() as download:
         page.click("#download-generated-image-btn")
     assert download.value.suggested_filename == "edited-photo.png"
+    page.click("#open-editor")
+    page.locator("#photo-canvas").wait_for()
+    assert page.input_value("#output-width") == "120"
+    page.click("[data-ratio='4:5']")
+    page.click("#direct-tab")
+    assert "golden hour" in page.input_value("#edit-instruction")
+    page.click("#editor-tab")
+    assert page.is_visible("#photo-canvas")
+    page.click("#start-over-edit-btn")
+    page.click("#photo-tab")
+    page.click("#edit-source")
+    page.locator("#photo-canvas").wait_for()
+    assert int(page.input_value("#output-width")) > 120
     page.click("#photo-tab")
     assert page.is_visible("#model-provider") and page.is_hidden("#edit-instruction")
     page.route("**/generate-image-from-image", lambda route: route.fulfill(json={
@@ -320,12 +336,12 @@ def check_ai_editor(page, tmp, mobile=False):
 
     select = page.tap if mobile else page.click
     page.goto("/edit")
-    select("[data-sample]")
+    select("[data-sample]:visible")
     select("[data-ratio='4:5']")
     before = page.locator("#photo-canvas").evaluate("el => el.toDataURL()")
     select("#ai-mode")
     assert page.is_disabled("#ai-submit")
-    select("[data-idea]:first-child")
+    select("#ai-form [data-idea]:first-child")
     assert page.input_value("#ai-prompt")
     page.fill("#ai-prompt", "Make it green")
     target = Path(tmp) / "ai-result.png"
@@ -528,7 +544,7 @@ def _preview(tmp):
                 assert set(selected) == {"metadata", "gemini_description", "imagga_tags"}
                 assert not page.locator('[data-tasks="ocr"], [data-tasks="detection"]').count()
                 page.goto("/edit")
-                page.click("[data-sample]")
+                page.click("#editor-start [data-sample]")
                 page.locator("#ai-mode").wait_for(state="visible", timeout=6000)
                 assert page.is_hidden("#remove-bg")
             if "--ai-edit-only" in sys.argv or "--vercel-only" in sys.argv:
@@ -718,7 +734,7 @@ def _preview(tmp):
             if "--screens" in sys.argv:
                 touch.screenshot(path="instance/tools-touch.png", animations="disabled")
             for query, path in [
-                ("photo ka bg hatao", "/edit"),
+                ("photo ka bg hatao", "/generate#editor"),
                 ("text nikalo", "/analyzer#text"),
                 ("rang", "/palette_generator"),
             ]:
@@ -769,7 +785,7 @@ def _preview(tmp):
             assert int(touch.input_value("#split")) < 50
             touch.set_viewport_size({"width": 320, "height": 680})
             assert touch.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            touch.tap("[data-sample]")
+            touch.tap("#editor-start [data-sample]")
             touch.locator("#download-edited-btn").wait_for()
             assert touch.evaluate("document.documentElement.scrollWidth <= innerWidth")
             touch.tap("[data-ratio='4:5']")
@@ -810,7 +826,7 @@ def _preview(tmp):
             assert touch.get_attribute("[data-ratio=Original]", "aria-pressed") == "true"
             assert touch.is_visible("#remove-bg")
             touch.tap("#start-over-edit-btn")
-            assert touch.is_visible(".photo-target")
+            assert touch.is_visible("#editor-start .photo-target")
             touch.close()
             if "--layout-only" in sys.argv:
                 print("Browser findings:", sorted(errors))
@@ -823,7 +839,7 @@ def _preview(tmp):
             page.focus("#split")
             page.keyboard.press("ArrowRight")
             assert page.input_value("#split") == "51"
-            page.click("[data-sample]")
+            page.click("#editor-start [data-sample]")
             page.click("[data-ratio='1:1']")
             page.focus("#edit-zoom")
             page.keyboard.press("ArrowRight")
