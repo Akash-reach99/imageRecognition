@@ -38,10 +38,20 @@
     const stopBatch = byId('stop-batch');
     const countPicker = byId('variation-count');
     const count = () => photo && !direct ? Math.min(3, Number(form.elements.variations.value) || 1) : 1;
-    countPicker.onchange = update;
+    countPicker.onchange = form.elements.ai_tags.onchange = update;
+    function requestPlan(total) {
+        if (direct) return '1 AI edit · No backup provider';
+        const plan = [total + (total === 1 ? ' image' : ' images')];
+        if (photo) plan.push('Photo description if needed');
+        if (form.elements.ai_tags.checked) plan.push(total + (total === 1 ? ' AI tag request' : ' AI tag requests'));
+        if (provider.value === 'auto') plan.push('Backup on');
+        return plan.join(' · ');
+    }
 
     function update() {
         const total = count();
+        const plan = requestPlan(total);
+        if (byId('request-plan').textContent !== plan) byId('request-plan').textContent = plan;
         countPicker.hidden = countPicker.disabled = byId('variation-cost').hidden = !photo || direct;
         byId('edit-source').hidden = !file;
         byId('studio-tabs').inert = busy;
@@ -114,8 +124,28 @@
             update();
         };
     });
-    window.addEventListener('hashchange', mode);
-    window.addEventListener('reselect-tool', mode);
+    function goToControls() {
+        const current = byId('studio-tabs').querySelector('[aria-selected=true]');
+        current.focus({preventScroll:true});
+        byId('studio-tabs').scrollIntoView({block:'start'});
+    }
+    byId('jump-controls').onclick = goToControls;
+    byId('jump-result').onclick = () => {
+        stage.focus({preventScroll:true});
+        stage.scrollIntoView({block:'start'});
+    };
+    document.querySelector('[data-open-studio]').onclick = event => {
+        if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+        event.preventDefault();
+        if (busy) stage.scrollIntoView({block:'center'});
+        else goToControls();
+    };
+    function openTool() {
+        mode();
+        goToControls();
+    }
+    window.addEventListener('hashchange', openTool);
+    window.addEventListener('reselect-tool', openTool);
     attachPhotoPicker(selected => {
         file = selected;
         showError();
@@ -188,9 +218,17 @@
         if (!response.ok || !data || data.error) throw Error(data?.error || 'The server did not return a result. Check history before trying again.');
         return data;
     }
+    // Keep just the last rewrite in this page. Undo and reapply without another AI call.
+    let lastRewrite;
     enhance.onclick = async () => {
         if (busy || !prompt.value.trim()) return;
         const original = prompt.value;
+        const body = JSON.stringify({idea:original.trim(), style:style.value, aspect:form.elements.aspect.value});
+        if (lastRewrite?.body === body) {
+            replacePrompt(lastRewrite.prompt);
+            status.textContent = 'Restored the previous suggestion.';
+            return;
+        }
         busy = true;
         showError();
         update();
@@ -199,8 +237,10 @@
         status.textContent = 'Improving prompt…';
         try {
             const data = await request('/generate-prompt-idea', {
-                headers:{'Content-Type':'application/json'}, body:JSON.stringify({idea:original})
+                headers:{'Content-Type':'application/json'}, body
             });
+            if (!data.prompt?.trim()) throw Error('No suggestion returned. Your original prompt is unchanged.');
+            lastRewrite = {body, prompt:data.prompt};
             replacePrompt(data.prompt);
             status.textContent = 'Prompt updated. Use Undo to restore the original.';
         } catch (e) {
@@ -227,21 +267,10 @@
         context.fillStyle = 'white';
         context.fillRect(0,0,input.width,input.height);
         context.drawImage(preview,0,0,input.width,input.height);
-        const blob = await new Promise(resolve => input.toBlob(resolve,'image/png'));
-        if (!blob) throw Error('Could not prepare this photo.');
-        const body = new FormData();
-        body.set('file',blob,'reference.png');
-        body.set('prompt',change);
-        body.set('style',preset);
         byId('job-phase').textContent = 'Applying your edit…';
-        const response = await fetch(form.dataset.edit,{method:'POST',body});
-        if (response.redirected) throw Error('Sign in again to continue.');
-        if (!response.ok || !response.headers.get('Content-Type')?.startsWith('image/png')) {
-            const data = await response.json().catch(() => null);
-            throw Error(data?.error || 'Could not edit this image. Try a different instruction.');
-        }
+        const blob = await requestPhotoEdit(input, change, preset);
         return {
-            image_url:URL.createObjectURL(await response.blob()),
+            image_url:URL.createObjectURL(blob),
             original_image_url:URL.createObjectURL(source)
         };
     }
@@ -252,6 +281,7 @@
         const shape = isEdit ? 'Original ratio' :
             form.querySelector('[name=aspect]:checked').closest('label').textContent.trim();
         const settings = [model,styleName,shape];
+        if (count() > 1) settings.push(count() + ' images');
         if (!isEdit && form.elements.custom_name.value.trim()) settings.push(form.elements.custom_name.value.trim());
         if (!isEdit && form.elements.ai_tags.checked) settings.push('AI tags');
         byId('job-summary').replaceChildren(...settings.map(text => {
@@ -340,7 +370,7 @@
                 showResults(results);
                 status.textContent = total > 1 ? results.length + ' of ' + total + ' variations ready.' : 'Your image is ready.';
                 stage.focus({preventScroll:true});
-                stage.scrollIntoView({block:'nearest'});
+                stage.scrollIntoView({block:matchMedia('(max-width:860px)').matches ? 'start' : 'nearest'});
             }
             update();
             if (failure) showError((results.length ? results.length + ' of ' + total + ' ready. ' : '') + failure);
@@ -379,6 +409,7 @@
             (preset === 'none' ? '' : ' · ' + styleName) + ' · ' + next.naturalWidth + ' × ' + next.naturalHeight + ' px';
         byId('inspiration').hidden = true;
         byId('generation-result').hidden = false;
+        byId('jump-result').hidden = false;
         resetEdits(next.naturalWidth);
         toggleEdits(false);
     }

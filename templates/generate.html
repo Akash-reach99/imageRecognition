@@ -24,6 +24,7 @@
         <div class="studio-columns" id="generator-panel">
             <article class="controls-card">
                 <form id="generate-form" action="{{ url_for('generate_image_api') }}" data-edit="{{ url_for('edit_ai') }}" data-reference="{{ url_for('generate_image_from_image_api') }}">
+                    <button type="button" id="jump-result" class="studio-jump" hidden>View last result <i class="fa-solid fa-arrow-down"></i></button>
                     <div role="tabpanel" id="text-panel" aria-labelledby="text-tab">
                         <div class="label-line">
                             <label for="prompt">Describe your image</label>
@@ -91,6 +92,7 @@
                         <label class="tag-toggle"><input type="checkbox" name="ai_tags"> Ask AI to tag the result</label>
                         <p class="fine">By default, tags come from the prompt. AI tags send the result to a vision provider.</p>
                     </details>
+                    <p class="fine" id="request-plan" aria-live="polite"></p>
                     <p id="provider-hint" class="fine"></p>
                     <div class="studio-error" role="alert" id="generate-error" hidden></div>
                     <button type="submit" class="primary-image" id="generate-submit-btn" disabled>
@@ -116,6 +118,7 @@
                     <p id="idea-copy"></p>
                 </div>
                 <div id="generation-result" hidden>
+                    <button type="button" id="jump-controls" class="studio-jump"><i class="fa-solid fa-arrow-up"></i> Back to settings</button>
                     <div class="stage-title"><h2>Your image</h2>
                         <a class="text-action" id="open-image" target="_blank" rel="noopener"><i class="fa-solid fa-expand"></i> Full size</a>
                     </div>
@@ -164,6 +167,7 @@
             {% include '_photo_editor.html' %}
         </div>
     </main>
+    <script src="{{ url_for('static',filename='js/ai-edit.js') }}"></script>
     <script src="{{ url_for('static',filename='js/edit.js') }}"></script>
     <script src="{{ url_for('static',filename='js/generate.js') }}"></script>
 </body>

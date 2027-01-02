@@ -11,11 +11,11 @@
     ('storage','','hard-drive','Storage','Manage saved files','delete space khali jagah saaf karo')
 ] %}
 <nav class="mobile-dock" aria-label="Workspace">
-    {% for endpoint,icon,label in [('dashboard','house','Home'),('tools','grip','Tools'),('history','clock-rotate-left','History'),('storage','hard-drive','Storage')] %}
+    {% for endpoint,icon,label in [('dashboard','house','Home'),('tools','grip','Tools'),('generate','wand-magic-sparkles','Create'),('history','clock-rotate-left','History'),('storage','hard-drive','Storage')] %}
     {% if endpoint == 'tools' %}
-    <button type="button" data-find-tools aria-haspopup="dialog" {% if request.endpoint in ['analyzer','edit','generate','palette_generator'] %}class="is-current"{% endif %}><i class="fa-solid fa-{{ icon }}"></i>{{ label }}</button>
+    <button type="button" data-find-tools aria-haspopup="dialog" {% if request.endpoint in ['analyzer','palette_generator'] %}class="is-current"{% endif %}><i class="fa-solid fa-{{ icon }}"></i>{{ label }}</button>
     {% else %}
-    <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint=='history' and request.endpoint=='history_detail') %}aria-current="page"{% endif %}><i class="fa-solid fa-{{ icon }}"></i>{{ label }}</a>
+    <a href="{{ url_for(endpoint) }}" {% if endpoint == 'generate' %}data-open-studio aria-label="Generate and edit"{% endif %} {% if request.endpoint == endpoint or (endpoint=='generate' and request.endpoint=='edit') or (endpoint=='history' and request.endpoint=='history_detail') %}aria-current="page"{% endif %}><i class="fa-solid fa-{{ icon }}"></i>{{ label }}</a>
     {% endif %}
     {% endfor %}
 </nav>

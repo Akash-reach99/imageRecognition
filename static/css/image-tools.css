@@ -317,3 +317,24 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
     background:var(--tint); color:var(--brand); border-color:var(--brand);
 }
 #variation-gallery img { width:clamp(32px,8vw,56px); height:40px; object-fit:cover; border-radius:7px }
+
+.image-tools #request-plan {
+    background:var(--tint); border-radius:10px; padding:10px 12px; color:var(--ink);
+    font-size:.86rem; font-weight:600; line-height:1.45; margin:14px 0 8px;
+}
+.image-tools .studio-jump { display:none }
+@media (max-width:860px) {
+    .image-tools .studio-jump {
+        display:flex; width:100%; justify-content:center; align-items:center; gap:8px;
+        margin:0 0 12px; min-height:46px; font-size:.9rem; color:var(--brand);
+        background:var(--tint); border:1px solid transparent; padding:8px;
+    }
+    #studio-tabs,#image-stage,.image-tools .studio-error { scroll-margin-top:76px }
+    .image-tools .selectors select,.image-tools .edit-settings textarea { font-size:16px }
+    .image-tools .result-links a,.image-tools a.text-action { min-height:46px }
+    .image-tools .result-links { justify-content:space-evenly; gap:4px 12px }
+    .image-tools .studio-error { overflow-wrap:anywhere }
+    .image-tools .edit-settings .studio-error { scroll-margin-top:calc(27vh + 205px) }
+    .image-tools .job-card { gap:12px }
+    .image-tools #job-details summary { min-height:44px; padding-block:11px }
+}

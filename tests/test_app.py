@@ -381,6 +381,21 @@ class AppTests(unittest.TestCase):
         cloudinary_helper.upload_image.assert_not_called()
         self.assertEqual(set(folder.iterdir()), before)
 
+    def test_prompt_helper_uses_selected_style_and_framing(self):
+        self.sign_in()
+        payload = {"idea": "A red car", "style": "cyberpunk", "aspect": "portrait"}
+        with patch("app.routes.generation.get_ai_text_prompt", return_value="Red car in neon") as ai:
+            response = self.client.post("/generate-prompt-idea", json=payload)
+            self.assertEqual(response.json["prompt"], "Red car in neon")
+            self.assertIn("cyberpunk neon", ai.call_args.args[0])
+            self.assertIn("portrait frame", ai.call_args.args[0])
+            for invalid in ({"aspect": "bad"}, {"style": []}, {"style": "unknown"}):
+                result = self.client.post("/generate-prompt-idea", json=payload | invalid)
+                self.assertEqual(result.status_code, 400)
+            ai.assert_called_once()
+            ai.return_value = "x" * 1201
+            self.assertEqual(self.client.post("/generate-prompt-idea", json=payload).status_code, 503)
+
     def test_direct_edit_uses_reference_and_style_without_caption(self):
         self.sign_in()
         cf, poll = self.mock_image_providers()

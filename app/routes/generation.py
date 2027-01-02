@@ -198,15 +198,29 @@ def generate_prompt_idea():
     idea = data.get("idea") if isinstance(data, dict) else None
     if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 1200:
         return jsonify(error="Enter a short idea first."), 400
+    style = data.get("style", "none")
+    aspect = data.get("aspect", "square")
+    if (not isinstance(style, str) or (style != "none" and style not in STYLE_PRESETS)
+            or not isinstance(aspect, str) or aspect not in FORMATS):
+        return jsonify(error="Choose a supported style and shape."), 400
+    direction = (
+        "Preserve the requested medium and style."
+        if style == "none" else
+        f"Use lighting and colors compatible with {STYLE_PRESETS[style]}. "
+        "Do not restate the preset or mix in another rendering style."
+    )
     try:
         prompt = get_ai_text_prompt(
             "Rewrite this idea as one concise natural-language prompt for an image generator. "
-            "Preserve the subject, requested style and any exact quoted text. Add composition, "
-            "lighting and color details. Avoid weights and generic quality tags. "
-            "Return only the prompt in under 100 words. Idea: " + idea.strip()
+            f"Compose for a {aspect} frame. Keep important details clear of the edges. "
+            f"{direction} Preserve the subject, counts and any exact quoted text. "
+            "Avoid weights and generic quality tags. Return only the prompt in under 100 words. "
+            "Idea: " + idea.strip()
         )
-        if prompt and prompt.strip() and not prompt.startswith("Error:"):
-            return jsonify(prompt=prompt.strip()[:1200])
+        if isinstance(prompt, str):
+            prompt = prompt.strip()
+            if 0 < len(prompt) <= 1200 and not prompt.startswith("Error:"):
+                return jsonify(prompt=prompt)
     except Exception:
         app.logger.warning("Prompt helper unavailable")
     return jsonify(error="Could not improve your prompt. You can still use the original."), 503

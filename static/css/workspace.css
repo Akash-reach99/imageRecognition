@@ -203,7 +203,7 @@ body #palette-container button:hover { border-color:var(--brand) }
     html:has(.mobile-dock) { scroll-padding-bottom:90px }
     body:has(.mobile-dock) { padding-bottom:calc(80px + env(safe-area-inset-bottom)) }
     nav.mobile-dock {
-        display:grid; grid-template-columns:repeat(4,1fr); position:fixed; z-index:900;
+        display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); position:fixed; z-index:900;
         bottom:0; left:0; right:0; background:var(--panel); border-top:1px solid var(--line);
         padding:6px 8px calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -5px 24px #17234c09;
     }
@@ -214,6 +214,12 @@ body #palette-container button:hover { border-color:var(--brand) }
     }
     nav.mobile-dock :is(.is-current,[aria-current],a:hover,button:hover) { color:var(--brand); background:var(--tint) }
     .mobile-dock i { font-size:1.09rem }
+    nav.mobile-dock :is(button,a) { min-width:0; padding-inline:0; font-size:clamp(.68rem,3.1vw,.78rem) }
+    nav.mobile-dock [data-open-studio] i { color:var(--brand) }
+    nav.mobile-dock [aria-current=page] { font-weight:750 }
+    @media (max-width:365px) {
+        nav.mobile-dock { gap:2px; padding-inline:4px }
+    }
     body .studio-switch,.suite-actions .tool-search-button { display:none }
     .suite-nav .suite-actions:has(.tool-search-button) :is(.theme-button,.signout,#suite-menu) { width:44px; height:44px }
     .suite-actions:has(.tool-search-button) { gap:1px }

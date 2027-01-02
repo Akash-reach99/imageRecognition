@@ -50,6 +50,17 @@ def check_generator(page, tmp, errors, origin):
     pending.pop().fulfill(path=str(Path(tmp) / "sample.png"), content_type="image/png")
     page.locator("#generated-image").wait_for()
     assert "Klein" in page.inner_text("#result-meta")
+    if page.viewport_size["width"] < 800:
+        dock = page.locator(".mobile-dock")
+        assert dock.locator("a, button").count() == 5
+        assert dock.evaluate("el => el.scrollWidth <= el.clientWidth")
+        page.tap("#jump-controls")
+        assert page.evaluate("document.activeElement.id") == "direct-tab"
+        page.tap("#jump-result")
+        assert page.evaluate("document.activeElement.id") == "image-stage"
+        page.tap("[data-open-studio]")
+        assert "golden hour" in page.input_value("#edit-instruction")
+        assert page.is_visible("#generated-image")
     assert page.is_visible("#another")
     assert page.is_hidden("#view-history") and page.is_visible("#view-reference")
     with page.expect_download() as download:
@@ -86,6 +97,12 @@ def check_generator(page, tmp, errors, origin):
     page.route(endpoint, variation)
     page.click("#variation-count label:last-child")
     assert "3 variations" in page.inner_text("#generate-submit-btn")
+    assert "3 images" in page.inner_text("#request-plan")
+    page.click(".extra-options summary")
+    page.check("[name=ai_tags]")
+    assert "3 AI tag requests" in page.inner_text("#request-plan")
+    page.uncheck("[name=ai_tags]")
+    page.click(".extra-options summary")
     page.click("#generate-submit-btn")
     page.locator("#variation-gallery button:nth-child(3)").wait_for()
     assert len(requests) == 3 and b"regenerate" not in requests[0]
@@ -118,6 +135,20 @@ def check_generator(page, tmp, errors, origin):
     page.click("#text-tab")
     assert page.is_hidden("#variation-count")
     page.fill("#prompt", "a bird")
+    rewrites = []
+
+    def rewrite(route):
+        rewrites.append(route.request.post_data_json)
+        route.fulfill(json={"prompt": "a bird at dusk"})
+
+    page.route("**/generate-prompt-idea", rewrite)
+    page.click("#enhance")
+    page.locator("#undo").wait_for()
+    page.click("#undo")
+    assert page.input_value("#prompt") == "a bird"
+    page.click("#enhance")
+    assert page.input_value("#prompt") == "a bird at dusk"
+    assert rewrites == [{"idea": "a bird", "style": "cyberpunk", "aspect": "square"}]
     page.route("**/generate-image", lambda route: route.fulfill(json={
         "image_url": "/uploads/sample.png", "model_provider": "cloudflare_flux",
     }))
@@ -133,6 +164,17 @@ def check_generator(page, tmp, errors, origin):
     if "--screens" in sys.argv:
         page.wait_for_timeout(300)
         page.screenshot(path=f"instance/generator-{page.viewport_size['width']}.png", full_page=True)
+    page.route("**/edit/ai", lambda route: route.fulfill(
+        status=429, headers={"Retry-After": "60"}, json={"error": "Wait a minute."}
+    ), times=1)
+    page.click("#generate-submit-btn")
+    page.locator("#generate-error").wait_for()
+    errors.remove(f"429 {origin}/edit/ai")
+    page.click("#generate-submit-btn")
+    page.locator("#generate-error", has_text="seconds before editing again").wait_for()
+    assert not pending
+    assert "golden hour" in page.input_value("#edit-instruction")
+    assert page.is_visible("#generated-image")
     print("Generator checks passed", page.viewport_size["width"])
 
 
@@ -381,6 +423,14 @@ def check_ai_editor(page, tmp, mobile=False):
     select("#ai-form [data-idea]:first-child")
     assert page.input_value("#ai-prompt")
     page.fill("#ai-prompt", "Make it green")
+    page.route("**/edit/ai", lambda route: route.fulfill(
+        status=200, content_type="text/html", body="<html>bad response</html>"
+    ), times=1)
+    select("#ai-submit")
+    page.locator("#error-message").wait_for()
+    assert "No valid preview" in page.inner_text("#error-message")
+    assert page.input_value("#ai-prompt") == "Make it green"
+    assert page.locator("#photo-canvas").evaluate("el => el.toDataURL()") == before
     target = Path(tmp) / "ai-result.png"
     Image.new("RGB", (400, 500), "green").save(target)
     if "--screens" in sys.argv:

@@ -223,7 +223,7 @@
     };
     form.onsubmit = async event => {
         event.preventDefault();
-        if (submit.disabled || proposal) return;
+        if (editor.inert || submit.disabled || proposal) return;
         message();
         editor.inert = true;
         submit.disabled = true;
@@ -239,28 +239,17 @@
             ctx.globalCompositeOperation = 'destination-over';
             ctx.fillStyle = 'white';
             ctx.fillRect(0, 0, input.width, input.height);
-            const image = await new Promise(resolve => input.toBlob(resolve, 'image/png'));
-            if (!image) throw Error();
-            const body = new FormData();
-            body.append('file', image, 'preview.png');
-            body.append('prompt', prompt.value.trim());
-            const response = await fetch('/edit/ai', {method:'POST', body, redirect:'error'});
-            if (!response.ok) {
-                const data = await response.json();
-                status.textContent = '';
-                message(data.error || 'Could not edit the photo. Try again.');
-                return;
-            }
-            const blob = await response.blob();
+            const blob = await requestPhotoEdit(input, prompt.value.trim());
             const url = URL.createObjectURL(blob);
             proposal = {blob, url, image:new Image()};
             proposal.image.src = preview.src = url;
             await Promise.all([proposal.image.decode(), preview.decode()]);
             review(true);
             status.textContent = preview.naturalWidth + ' × ' + preview.naturalHeight + ' px · Download after applying to save a copy.';
-        } catch {
+        } catch (err) {
             clearProposal();
-            message('Could not preview the edit. Your photo is unchanged. Check your connection and try again.');
+            message(err instanceof DOMException ? 'Could not read this preview. Your photo is unchanged.' : err.message);
+            error.scrollIntoView({block:'nearest'});
         } finally {
             editor.inert = false;
             prompt.oninput();
