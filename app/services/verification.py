@@ -1,6 +1,7 @@
 """Issue and redeem short-lived codes for registration and passwordless login."""
 
 import hmac
+import logging
 import secrets
 from datetime import timedelta
 
@@ -8,6 +9,7 @@ from flask_mail import Message
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import app, db, mail
+from app.auth_log import auth_event, mail_failure
 from app.models import PendingVerification, utc_now
 
 
@@ -19,14 +21,17 @@ def issue_code(purpose, email, *, user_id=None, username=None, password_hash=Non
     """Return an opaque reference. Failed mail delivery never activates the new code."""
     token = secrets.token_urlsafe(32)
     code = str(100000 + secrets.randbelow(900000))
+    auth_event("code_generated")
     subject = "Verify Registration" if purpose == "register" else "Your Login OTP"
     message = Message(subject, recipients=[email])
     message.body = f"Your verification code is: {code}\nIt expires in 10 minutes."
     try:
         mail.send(message)
     except Exception as exc:
-        app.logger.warning("Verification email failed (%s)", type(exc).__name__)
+        mail_failure(exc)
         return None
+    # SMTP acceptance doesn't confirm delivery to the recipient's inbox.
+    auth_event("mail_suppressed" if app.extensions["mail"].suppress else "smtp_accepted")
 
     now = utc_now()
     try:
@@ -49,8 +54,9 @@ def issue_code(purpose, email, *, user_id=None, username=None, password_hash=Non
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
-        app.logger.error("Could not store pending verification")
+        auth_event("verification_store_failed", level=logging.ERROR)
         return None
+    auth_event("verification_pending")
     return token
 
 
@@ -71,9 +77,11 @@ def redeem_code(purpose, token, code):
     pending = db.session.execute(claim).scalar_one_or_none()
     if pending is None:
         db.session.rollback()
+        auth_event("verification_unavailable")
         return None
     valid = hmac.compare_digest(pending.digest, _digest(token, code))
     if valid or pending.attempts_left == 0:
         db.session.delete(pending)
     db.session.commit()
+    auth_event("code_verified" if valid else "code_rejected")
     return pending if valid else None

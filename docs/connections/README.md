@@ -15,11 +15,11 @@
 | Verify registration and sign-in codes | [SMTP email](smtp.md) | Flask sends codes using your mailbox |
 | Describe an image or ask questions | [Groq](groq.md) → [Gemini](gemini.md) | Automatic order for captions and questions |
 | Generate an image | [Cloudflare](cloudflare.md) → [Pollinations](pollinations.md) | Automatic order when the first provider is unavailable |
-| Edit a photo by describing changes | [Cloudflare FLUX.2 Klein](cloudflare.md#edit-a-photo-with-flux2-klein-4b) | Sends the visible crop and prompt only on preview. No backup provider |
+| Edit a photo by describing changes | [Cloudflare FLUX.2 Klein](cloudflare.md#edit-a-photo-with-flux2-klein-4b) | Generate sends a resized photo, AI Edit sends the visible crop. Both include instructions and skip History and fallback |
 | Choose an alternative generator | [Hugging Face](hugging-face.md) | Manual selection |
 | Get photo keywords | [Imagga](imagga.md) | Optional Analyzer task |
 | Choose a host for image processing | [Model hosting](model-hosting.md) | Local CPU benchmark and five hosting options. Server test pending |
-| Publish the site | [Vercel](vercel.md) | Import steps documented. Full deployment pending |
+| Prepare a web preview | [Vercel](vercel.md) | Coming Soon page live. Preview signup verified. Hosted image tests pending |
 
 ## Where data goes
 

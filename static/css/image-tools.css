@@ -1,5 +1,5 @@
 /* Shared Generate and Edit workspace */
-body.page-edit main.image-tools { max-width:1180px }
+body.page-generate main.image-tools { max-width:1180px }
 .image-tools .studio-title { margin-bottom:24px }
 .image-tools .studio-columns {
     display:grid; grid-template-columns:minmax(0, .96fr) minmax(0,1.04fr);
@@ -249,3 +249,71 @@ body .image-tools button.soft-action:hover { border-color:var(--brand); color:va
     .image-tools .editor-workbench .preview-caption { margin-top:6px }
     .image-tools .edit-settings :is(button,input) { scroll-margin-top:calc(27vh + 200px) }
 }
+
+/* Generate: three inputs share one output stage. */
+.page-generate .image-tools [hidden] { display:none !important }
+#studio-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:20px }
+#studio-tabs button { min-height:46px; font-weight:650 }
+#open-editor { width:100%; margin-top:10px }
+#edit-source { margin-top:10px }
+@media (max-width:640px) {
+    #studio-tabs { grid-template-columns:1fr 1fr; margin-bottom:14px }
+    #studio-tabs button { font-size:.88rem }
+}
+.page-generate .mode-tabs button { line-height:1.25; min-width:0; padding:8px 3px }
+.page-generate #direct-controls { margin:14px 0 }
+.page-generate #edit-instruction { resize:vertical; min-height:84px }
+.page-generate .edit-ideas { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px }
+.page-generate .edit-ideas button {
+    width:auto; background:var(--tint); color:var(--brand); padding:6px 10px;
+    font-size:.79rem; border:1px solid transparent; border-radius:18px; min-height:38px;
+}
+.page-generate .edit-ideas button:hover { border-color:var(--brand) }
+.page-generate #direct-model { align-self:center; flex:1; min-width:120px }
+.page-generate #direct-model strong { display:block; color:var(--ink); font-size:.98rem }
+.page-generate #style-note { border-left:3px solid var(--brand); padding-left:10px }
+.page-generate #image-stage:has(#generation-busy:not([hidden])) > [inert] { display:none }
+.page-generate #generation-busy {
+    position:relative; background:var(--paper); border:1px solid var(--line);
+    padding:clamp(14px,2vw,28px); min-height:330px; text-align:left; align-items:stretch;
+}
+.job-card { display:grid; gap:18px; min-width:0; overflow-wrap:anywhere }
+.job-head,.job-summary { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.job-head { justify-content:space-between; color:var(--brand); font-size:.9rem; font-weight:700 }
+.job-head time { font-variant-numeric:tabular-nums }
+.job-summary span { padding:5px 10px; border-radius:10px; background:var(--tint); color:var(--ink); font-size:.82rem }
+.job-meter { height:9px; border-radius:12px; background:var(--line); overflow:hidden }
+.job-meter span {
+    display:block; width:45%; height:100%; border-radius:inherit;
+    background:linear-gradient(90deg,var(--brand),#a785ff,#28b6c4);
+    animation:job-sweep 1.65s ease-in-out infinite alternate;
+}
+@keyframes job-sweep { to { transform:translateX(122%) } }
+@media (prefers-reduced-motion:reduce) { .job-meter span { animation:none; width:100% } }
+.page-generate #job-details { margin:0; font-size:.9rem }
+.page-generate #job-details summary { color:var(--brand); cursor:pointer; font-weight:600 }
+.page-generate #job-copy { max-height:8em; overflow:auto; white-space:pre-wrap; margin-top:10px }
+@media (min-width:861px) and (min-height:600px) {
+    .page-generate .studio-columns #image-stage { position:sticky; top:92px }
+}
+@media (max-width:1150px) {
+    .page-generate .image-tools .mode-tabs i { display:none }
+}
+@media (max-width:540px) {
+    .page-generate .image-tools .mode-tabs button { padding-inline:1px; font-size:.79rem }
+    .page-generate .image-tools .edit-ideas button { flex:1; font-size:.74rem; padding:5px; min-height:44px }
+    .page-generate .selectors #direct-model { min-width:96px }
+    .page-generate .selectors #direct-model + label { flex-basis:100px }
+}
+
+#variation-count label { min-height:44px; font-size:.94rem }
+#variation-gallery { display:flex; gap:9px; margin:12px 0 }
+#variation-gallery button {
+    display:flex; align-items:center; justify-content:center; gap:6px; flex:1;
+    min-width:0; padding:5px; background:var(--paper); color:var(--ink);
+    border:1px solid var(--line); border-radius:12px; font-size:.9rem;
+}
+#variation-gallery button[aria-pressed=true] {
+    background:var(--tint); color:var(--brand); border-color:var(--brand);
+}
+#variation-gallery img { width:clamp(32px,8vw,56px); height:40px; object-fit:cover; border-radius:7px }

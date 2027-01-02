@@ -15,6 +15,127 @@ from werkzeug.serving import make_server
 SAMPLE_ANSWER = '**Blue & gold** with "quotes" and <small>literal</small>\n\n- One\n- Two'
 
 
+def check_generator(page, tmp, errors, origin):
+    """Exercise all generation paths with intercepted responses and a real picker."""
+    page.set_default_timeout(6500)
+    page.goto("/generate")
+    assert page.locator("#suite-links a[href='/generate']").count() == 1
+    assert page.locator("#suite-links a[href='/edit']").count() == 0
+    assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size === document.querySelectorAll('[id]').length")
+    page.click("#photo-tab")
+    page.press("#photo-tab", "ArrowRight")
+    assert page.get_attribute("#direct-tab", "aria-selected") == "true"
+    page.click("[data-sample]")
+    page.wait_for_selector("#image-upload-preview")
+    assert page.is_hidden("#model-provider") and page.is_hidden(".size-options")
+    assert page.is_disabled("#generate-submit-btn")
+    page.select_option("#image-style", "cyberpunk")
+    assert page.is_enabled("#generate-submit-btn")
+    page.click(".edit-ideas button:first-child")
+    pending = []
+    with page.expect_request("**/edit/ai") as edit:
+        page.route("**/edit/ai", lambda route: pending.append(route))
+        page.click("#generate-submit-btn")
+    page.locator("#generation-busy").wait_for()
+    assert "Klein" in page.inner_text("#job-summary")
+    assert "Cyberpunk" in page.inner_text("#job-summary")
+    page.click("#job-details summary")
+    assert "golden hour" in page.inner_text("#job-copy")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    body = edit.value.post_data_buffer
+    assert b"reference.png" in body and b"cyberpunk" in body and b"init_image" not in body
+    assert b"model_provider" not in body and b"alpine-drive.jpg" not in body
+    if "--screens" in sys.argv:
+        page.locator("#image-stage").screenshot(path=f"instance/job-{page.viewport_size['width']}.png")
+    pending.pop().fulfill(path=str(Path(tmp) / "sample.png"), content_type="image/png")
+    page.locator("#generated-image").wait_for()
+    assert "Klein" in page.inner_text("#result-meta")
+    assert page.is_visible("#another")
+    assert page.is_hidden("#view-history") and page.is_visible("#view-reference")
+    with page.expect_download() as download:
+        page.click("#download-generated-image-btn")
+    assert download.value.suggested_filename == "edited-photo.png"
+    page.click("#open-editor")
+    page.locator("#photo-canvas").wait_for()
+    assert page.input_value("#output-width") == "120"
+    page.click("[data-ratio='4:5']")
+    page.click("#direct-tab")
+    assert "golden hour" in page.input_value("#edit-instruction")
+    page.click("#editor-tab")
+    assert page.is_visible("#photo-canvas")
+    page.click("#start-over-edit-btn")
+    page.click("#photo-tab")
+    page.click("#edit-source")
+    page.locator("#photo-canvas").wait_for()
+    assert int(page.input_value("#output-width")) > 120
+    page.click("#photo-tab")
+    assert page.is_visible("#model-provider") and page.is_hidden("#edit-instruction")
+    assert page.is_checked("#variation-count [value='1']")
+    assert page.locator("#variation-count input").count() == 3
+    requests = []
+
+    def variation(route):
+        requests.append(route.request.post_data_buffer)
+        route.fulfill(json={
+            "generated_image_url": f"/uploads/sample.png?v={len(requests)}",
+            "model_provider": "cloudflare_flux",
+            "original_image_url": "/uploads/sample.png", "history_id": len(requests),
+        })
+
+    endpoint = "**/generate-image-from-image"
+    page.route(endpoint, variation)
+    page.click("#variation-count label:last-child")
+    assert "3 variations" in page.inner_text("#generate-submit-btn")
+    page.click("#generate-submit-btn")
+    page.locator("#variation-gallery button:nth-child(3)").wait_for()
+    assert len(requests) == 3 and b"regenerate" not in requests[0]
+    assert all(b"regenerate" in body for body in requests[1:])
+    assert all(b"alpine-drive.jpg" in body and b"golden hour" not in body for body in requests)
+    page.click("#variation-gallery button:nth-child(2)")
+    assert page.get_attribute("#view-history", "href") == "/history/2"
+    assert page.get_attribute("#open-image", "href").endswith("?v=2")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if "--screens" in sys.argv:
+        page.locator("#variation-gallery").screenshot(path=f"instance/variations-{page.viewport_size['width']}.png")
+
+    page.route(endpoint, lambda route: pending.append(route), times=1)
+    with page.expect_request(endpoint):
+        page.click("#another")
+    assert "1 of 3" in page.inner_text("#job-phase")
+    page.click("#stop-batch")
+    variation(pending.pop())
+    page.locator("#generation-busy").wait_for(state="hidden")
+    assert len(requests) == 4 and page.is_hidden("#variation-gallery")
+
+    page.click("#variation-count label:nth-of-type(2)")
+    page.route(endpoint, lambda route: route.fulfill(status=429, json={"error": "Quota reached"}), times=1)
+    page.route(endpoint, variation, times=1)
+    page.click("#generate-submit-btn")
+    page.locator("#generate-error").wait_for()
+    assert "1 of 2 ready. Quota reached" in page.inner_text("#generate-error")
+    errors.remove(f"429 {origin}/generate-image-from-image")  # Intentional second response above.
+    assert page.get_attribute("#view-history", "href") == "/history/5"
+    page.click("#text-tab")
+    assert page.is_hidden("#variation-count")
+    page.fill("#prompt", "a bird")
+    page.route("**/generate-image", lambda route: route.fulfill(json={
+        "image_url": "/uploads/sample.png", "model_provider": "cloudflare_flux",
+    }))
+    with page.expect_request("**/generate-image") as generation:
+        page.click("#generate-submit-btn")
+    assert b"init_image" not in generation.value.post_data_buffer
+    page.locator("#generation-busy").wait_for(state="hidden")
+    page.click("#direct-tab")
+    assert page.get_attribute("#direct-tab", "aria-selected") == "true"
+    assert page.is_hidden("#another") and page.is_visible("#download-generated-image-btn")
+    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if "--screens" in sys.argv:
+        page.wait_for_timeout(300)
+        page.screenshot(path=f"instance/generator-{page.viewport_size['width']}.png", full_page=True)
+    print("Generator checks passed", page.viewport_size["width"])
+
+
 def check_ai_text(page):
     """Exercise the live and saved rendering paths without contacting a provider."""
     page.goto("/analyzer")
@@ -252,12 +373,12 @@ def check_ai_editor(page, tmp, mobile=False):
 
     select = page.tap if mobile else page.click
     page.goto("/edit")
-    select("[data-sample]")
+    select("[data-sample]:visible")
     select("[data-ratio='4:5']")
     before = page.locator("#photo-canvas").evaluate("el => el.toDataURL()")
     select("#ai-mode")
     assert page.is_disabled("#ai-submit")
-    select("[data-idea]:first-child")
+    select("#ai-form [data-idea]:first-child")
     assert page.input_value("#ai-prompt")
     page.fill("#ai-prompt", "Make it green")
     target = Path(tmp) / "ai-result.png"
@@ -299,6 +420,7 @@ def preview():
 
 def _preview(tmp):
     os.environ.pop("IMAGE_SUITE_DATABASE_URL", None)
+    os.environ.pop("IMAGE_SUITE_VERCEL_PREVIEW", None)
     database_url = "sqlite:///" + (Path(tmp) / "accounts.db").as_posix()
     os.environ.update(
         DATABASE_URL=database_url,
@@ -319,6 +441,7 @@ def _preview(tmp):
     with sync_playwright() as playwright:
         app.config.update(
             TESTING=True,
+            VERCEL_PREVIEW="--vercel-only" in sys.argv,
             DB_PATH=str(Path(tmp) / "history.db"),
             UPLOAD_FOLDER=tmp,
             GENERATED_FOLDER=tmp,
@@ -441,7 +564,27 @@ def _preview(tmp):
             page.fill("#password", "preview-only")
             page.locator("#form-password-login button").click()
             page.wait_for_url("**/analyzer", timeout=5000)
-            if "--ai-edit-only" in sys.argv:
+            if "--generator-only" in sys.argv:
+                page.set_viewport_size({"width": 1440, "height": 920})
+                check_generator(page, tmp, errors, origin)
+                touch = touch_preview()
+                touch.set_viewport_size({"width": 320, "height": 720})
+                check_generator(touch, tmp, errors, origin)
+                assert not errors, errors
+                return
+            if "--vercel-only" in sys.argv:
+                page.goto("/analyzer#objects")
+                page.click("[data-tasks=all]")
+                selected = page.locator('[name="tasks"]:checked').evaluate_all(
+                    "items => items.map(item => item.value)"
+                )
+                assert set(selected) == {"metadata", "gemini_description", "imagga_tags"}
+                assert not page.locator('[data-tasks="ocr"], [data-tasks="detection"]').count()
+                page.goto("/edit")
+                page.click("#editor-start [data-sample]")
+                page.locator("#ai-mode").wait_for(state="visible", timeout=6000)
+                assert page.is_hidden("#remove-bg")
+            if "--ai-edit-only" in sys.argv or "--vercel-only" in sys.argv:
                 page.set_viewport_size({"width": 1440, "height": 900})
                 check_ai_editor(page, tmp)
                 touch = touch_preview()
@@ -628,7 +771,7 @@ def _preview(tmp):
             if "--screens" in sys.argv:
                 touch.screenshot(path="instance/tools-touch.png", animations="disabled")
             for query, path in [
-                ("photo ka bg hatao", "/edit"),
+                ("photo ka bg hatao", "/generate#editor"),
                 ("text nikalo", "/analyzer#text"),
                 ("rang", "/palette_generator"),
             ]:
@@ -679,7 +822,7 @@ def _preview(tmp):
             assert int(touch.input_value("#split")) < 50
             touch.set_viewport_size({"width": 320, "height": 680})
             assert touch.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            touch.tap("[data-sample]")
+            touch.tap("#editor-start [data-sample]")
             touch.locator("#download-edited-btn").wait_for()
             assert touch.evaluate("document.documentElement.scrollWidth <= innerWidth")
             touch.tap("[data-ratio='4:5']")
@@ -720,7 +863,7 @@ def _preview(tmp):
             assert touch.get_attribute("[data-ratio=Original]", "aria-pressed") == "true"
             assert touch.is_visible("#remove-bg")
             touch.tap("#start-over-edit-btn")
-            assert touch.is_visible(".photo-target")
+            assert touch.is_visible("#editor-start .photo-target")
             touch.close()
             if "--layout-only" in sys.argv:
                 print("Browser findings:", sorted(errors))
@@ -733,7 +876,7 @@ def _preview(tmp):
             page.focus("#split")
             page.keyboard.press("ArrowRight")
             assert page.input_value("#split") == "51"
-            page.click("[data-sample]")
+            page.click("#editor-start [data-sample]")
             page.click("[data-ratio='1:1']")
             page.focus("#edit-zoom")
             page.keyboard.press("ArrowRight")

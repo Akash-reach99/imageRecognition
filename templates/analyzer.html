@@ -34,11 +34,14 @@
                     <h2><span>2</span> What do you need?</h2>
                     <div class="presets" aria-label="Analysis presets">
                         <button type="button" data-tasks="gemini_description metadata">Overview</button>
+                        {% if not config.VERCEL_PREVIEW %}
                         <button type="button" data-tasks="ocr" data-text-sample="{{ url_for('static', filename='showcase/assignment.png') }}">Read text</button>
                         <button type="button" data-tasks="detection">Objects</button>
+                        {% endif %}
                         <button type="button" data-tasks="metadata">File info</button>
                         <button type="button" data-tasks="all">All</button>
                     </div>
+                    {% if config.VERCEL_PREVIEW %}<p>Preview · Text scanning and object detection are available in the full app.</p>{% endif %}
                     <button type="button" class="custom-jobs" aria-expanded="false" aria-controls="job-options">Customize tasks</button>
                     <fieldset id="job-options" class="job-grid" aria-label="Customize analysis">
                         {% for task, icon, title, note in [
@@ -48,7 +51,7 @@
                             ('detection','expand','Find objects','Count and locate items'),
                             ('segmentation','layer-group','Editing tools','Isolate a subject'),
                             ('imagga_tags','tags','Auto tags','Keywords from Imagga')
-                        ] %}
+                        ] if not config.VERCEL_PREVIEW or task not in ['ocr', 'detection', 'segmentation'] %}
                         <label><input name="tasks" type="checkbox" value="{{ task }}" {% if task in ['metadata','gemini_description'] %}checked{% endif %}>
                             <i class="fa-solid fa-{{ icon }}"></i><span>{{ title }}<small>{{ note }}</small></span>
                         </label>

@@ -1,5 +1,5 @@
 {% macro link(endpoint, title) -%}
-<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint == 'history' and request.endpoint == 'history_detail') %}aria-current="page"{% endif %}>{{ title }}</a>
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint == 'generate' and request.endpoint == 'edit') or (endpoint == 'history' and request.endpoint == 'history_detail') %}aria-current="page"{% endif %}>{{ title }}</a>
 {%- endmacro %}
 <a class="skip-link" href="#content">Skip to content</a>
 <nav class="suite-nav" aria-label="Main navigation">
@@ -17,7 +17,7 @@
         <div id="suite-links" class="suite-links">
             {% if current_user.is_authenticated %}
                 {{ link('dashboard','Home') }}{{ link('analyzer','Analyze') }}{{ link('palette_generator','Palette') }}
-                {{ link('generate','Generate') }}{{ link('edit','Edit') }}{{ link('history','History') }}
+                {{ link('generate','Generate & Edit') }}{{ link('history','History') }}
                 {{ link('storage','Storage') }}{% if current_user.is_admin %}{{ link('admin_panel','Admin') }}{% endif %}
             {% else %}
                 {{ link('index','Home') }}

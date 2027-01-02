@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Image Suite · Coming soon</title>
+<meta name="description" content="Explore a sample of AI Image Suite. Find objects, pick colors and remove backgrounds from your photos.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:#142d2c;font:16px Arial,sans-serif}
+.shell{width:min(90%,1320px);margin:auto;min-height:100svh;display:flex;flex-direction:column}
+header,footer,.brand,.modes,.status{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:28px 0}
+header{border-bottom:1px solid #cdd3c9}
+.brand{gap:12px;font-size:21px;font-weight:700;letter-spacing:-.9px}
+.status,footer,.label{font:600 12px/1.5 Consolas,monospace;letter-spacing:1.2px;text-transform:uppercase}
+.status{gap:9px}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#ef5923;box-shadow:0 0 0 5px #fbdacc}
+main{flex:1;display:grid;grid-template-columns:41fr 59fr;align-items:center;gap:5%;padding:6vh 0}
+h1{font-size:clamp(72px,9.7vw,146px);letter-spacing:-.09em;line-height:.87;margin:0 0 32px -.055em}
+h1 span{color:#ea511b}
+p{font-size:clamp(17px,1.45vw,22px);line-height:1.55;color:#425956;max-width:35ch;margin:0}
+figure{margin:0;min-width:0}
+.photo{position:relative;overflow:hidden;border-radius:22px;aspect-ratio:3/2;background:repeating-conic-gradient(#d8dfd9 0 25%,#e9ede7 0 50%) 0 0/30px 30px}
+img{display:block;width:100%;height:100%}
+.box{position:absolute;border:2px solid currentColor;color:#ffeb91;top:37%;left:36.3%;width:59%;height:56%}
+.tree{color:#acf9fa;left:7%;width:17%;top:36%;height:22.5%}
+.box b{position:absolute;background:currentColor;bottom:100%;left:-2px;padding:5px 9px;border-radius:5px 5px 0 0}
+.box span{color:#142d2c;font-size:14px}
+.scan{position:absolute;inset:0 0 auto;height:2px;background:#fff;box-shadow:0 0 12px #fff;animation:sweep 1.25s ease-out forwards}
+@keyframes sweep{to{top:100%}}
+.palette{position:absolute;inset:auto 5% 7%;display:flex;height:15%;border:4px solid white;border-radius:12px;overflow:hidden}
+.palette i{flex:1;background:var(--tone)}
+[hidden]{display:none!important}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.modes{gap:4px;background:#e6e9df;padding:4px;border-radius:32px}
+button{border:0;background:none;cursor:pointer;padding:0 17px;min-height:44px;border-radius:28px;color:inherit;font:600 15px Arial}
+button:hover{background:#d3dacf}
+button[aria-pressed=true]{background:#142d2c;color:white}
+button:focus-visible{outline:3px solid #ef5923;outline-offset:2px}
+footer{border-top:1px solid #cdd3c9;color:#526561}
+@media(max-width:1050px){figcaption{flex-direction:column;align-items:flex-start}}
+@media(max-width:820px){
+ .shell{max-width:620px}header,footer{padding:20px 0}
+ main{grid-template-columns:1fr;gap:30px;padding:44px 0}
+ h1{font-size:clamp(48px,13.3vw,90px);margin-bottom:18px}br{display:none}
+ p{max-width:46ch}.brand{font-size:18px;gap:7px}.brand svg{width:30px}
+ .label,.status,footer{font-size:10px;letter-spacing:.6px}
+ .modes{width:100%}button{flex:1;padding:0 4px;font-size:14px}
+ .box span{font-size:12px}.box b{padding:3px 6px}.photo{border-radius:15px}
+}
+@media(prefers-reduced-motion:reduce){.scan{display:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="brand">
+    <svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="11" fill="#142d2c"/>
+      <path d="M5 30 16 14 22 23 26 18 35 30Z" fill="#fff6dd"/>
+      <circle cx="27" cy="11" r="5" fill="#ff672f"/>
+    </svg>AI Image Suite
+  </div>
+  <div class="status">In development</div>
+</header>
+<main>
+  <section>
+    <h1>Coming <br>soon<span>.</span></h1>
+    <p>Find objects, pull colors from a photo, or cut out a subject. Try all three on this sample while we finish the suite.</p>
+  </section>
+  <figure>
+    <div class="photo" aria-live="polite">
+      <img src="alpine-drive.jpg" alt="An orange SUV beside a turquoise alpine lake" width="1536" height="1024">
+      <div id="objects">
+        <div class="scan"></div>
+        <div class="box tree"><b><span>Tree</span></b></div>
+        <div class="box"><b><span>Car</span></b></div>
+      </div>
+      <div id="palette" class="palette" role="img" aria-label="Deep green, teal, sky blue, sand and orange" hidden>
+        <i style="--tone:#132d34"></i><i style="--tone:#15888f"></i><i style="--tone:#98bfe9"></i><i style="--tone:#ffe3bb"></i><i style="--tone:#e05c13"></i>
+      </div>
+    </div>
+    <figcaption>
+      <span class="label">Sample preview</span>
+      <div class="modes" role="group" aria-label="Preview a feature">
+        <button aria-pressed="true" value="objects">Objects</button>
+        <button aria-pressed="false" value="palette">Palette</button>
+        <button aria-pressed="false" value="cutout">Cutout</button>
+      </div>
+    </figcaption>
+  </figure>
+</main>
+<footer><span>AI Image Suite</span><span>Analyze · Edit · Generate</span></footer>
+</div>
+<script>
+const photo = document.querySelector('img');
+const original = photo.alt;
+const buttons = document.querySelectorAll('button');
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    const mode = button.value;
+    for (const control of buttons) control.setAttribute('aria-pressed', control === button);
+    document.querySelector('#objects').hidden = mode !== 'objects';
+    document.querySelector('#palette').hidden = mode !== 'palette';
+    photo.src = mode === 'cutout' ? 'alpine-cutout.png' : 'alpine-drive.jpg';
+    photo.alt = mode === 'cutout' ? 'Orange SUV with the background removed' : original;
+  });
+}
+</script>
+</body>
+</html>

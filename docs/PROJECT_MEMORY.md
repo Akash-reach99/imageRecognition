@@ -2,23 +2,27 @@
 
 ## Current handoff
 
-**AI Edit** in `edit.js` and `editor.py` sends the visible crop to [Cloudflare Klein](connections/cloudflare.md) only. No fallback or history. Live synthetic recolor, 72 Python tests and desktop/touch mock checks passed.
+Local viewer Links tab verified with mock clicks and masking. Preview URL pinned.
+
+**[Vercel](connections/vercel.md)** Production serves Coming Soon. `vercel.json` disables Git deployments from `main`. Keep releases manual. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin.
+
+Generate & Edit shares one page. Legacy `/edit` opens `/generate#editor`. In-browser editor handoff. Create variation runs 1-3 sequential requests (default 1), with thumbnails, separate History and stop after current. 81 tests and desktop/touch mocks passed. [Klein](connections/cloudflare.md) edits skip History. Flagged outputs have separate errors. Live style quality pending.
 
 Hosted OCR needs a [private volume](connections/ocr-storage.md) at `IMAGE_SUITE_OCR_DIR`. Combined scans skip Cloudinary. Offline restart verified. Live mount pending.
 
-Palette map, website preview and CSS run locally. Optional `POST /palette` returns colors without saving photos. Four Node tests and desktop/touch checks passed.
+Palette map, theme and CSS run locally. Server refinement keeps no photo.
 
-Cloudinary live synthetic upload, denial, recovery and deletion passed. Flask ownership tested offline. See [media guide](connections/cloudinary.md). Supabase has seven private tables with RLS. Synthetic links and rollback verified. No data migrated.
+[Cloudinary](connections/cloudinary.md) synthetic recovery and deletion verified. Supabase has seven private tables with RLS. No migration of laptop data.
 
 Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
-[Model hosting](connections/model-hosting.md) compared five providers. Local two-thread peak 1,530 MiB. Next check the existing server or Oracle Always Free A1, verify Linux dependencies, deploy and test restart with two accounts. No host provisioned. Confirm before transferring laptop data.
+Full app needs [model hosting](connections/model-hosting.md), a scan volume and two-account restart checks. Confirm before transferring laptop data.
 
 Flask image workspace for desktop and Android browsers. Priorities are speed, straightforward navigation, privacy and a recruiter-friendly demo.
 
 Implement one change, test it, update memory, review for private or unrelated files, commit descriptively, push to the existing GitHub repository and verify the remote commit. Report pending work.
 
-- Startup supports Wi-Fi links and quieter request logs. Both HTTP listeners were tested on a temporary port. The earlier preview helper was also tested on a phone.
+- Wi-Fi links and quieter logs tested.
 - `scripts/check_keys.py` defaults to offline checks. Keep individual account results private.
 - `static/js/ai-text.js` builds Analyzer and saved Q&A with DOM nodes. Marked supplies tokens only. Escape report values in `app/routes/reports.py`.
 - Standard launch from PowerShell is `.\venv\Scripts\python.exe app.py`. Ctrl+C stops both listeners. Optional `WIFI_PREVIEW_NETWORK` is local configuration for trusted Wi-Fi. Debug stays laptop-only. Check running processes when asked, never infer port status from this note.

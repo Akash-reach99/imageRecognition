@@ -59,8 +59,8 @@
     });
 
     // A selected file stays in this page's memory. Each tool owns the submit action.
-    window.attachPhotoPicker = function (onSelect) {
-        const picker = document.querySelector('.studio-picker');
+    window.attachPhotoPicker = function (onSelect, root = document) {
+        const picker = root.querySelector('.studio-picker');
         const input = picker.querySelector('input[id]');
         const camera = picker.querySelector('.camera-input');
         const message = picker.querySelector('.pick-message');

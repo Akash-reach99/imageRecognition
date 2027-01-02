@@ -1,4 +1,5 @@
 import base64
+import logging
 import os
 import re
 import time
@@ -105,6 +106,47 @@ def _save_image(content, folder, crop_size=None):
     return path.name
 
 
+def _cloudflare_failure(response):
+    """Keep provider messages private. They can echo prompts and other inputs."""
+    status = response.status_code
+    code = None
+    flagged = False
+    try:
+        error = response.json()["errors"][0]
+        raw = error["code"]
+        flagged = "your output has been flagged" in str(error.get("message", "")).lower()
+        if isinstance(raw, (int, str)) and re.fullmatch(r"[0-9]{1,6}", str(raw)):
+            code = int(raw)
+    except (ValueError, KeyError, IndexError, TypeError):
+        pass
+    logging.getLogger(__name__).warning(
+        "Cloudflare AI HTTP %s code %s output_flagged=%s", status, code or "unknown", flagged
+    )
+    detail = f"Cloudflare {status}" + (f" / {code}" if code else "")
+    if flagged:
+        return GenerationError(
+            "Cloudflare blocked the generated result during its safety check. "
+            f"Try a different image or edit. ({detail})", 422
+        )
+    message = {
+        3036: "Daily free AI quota used up. Try after the daily reset.",
+        3040: "The model is busy. Try again in a few minutes.",
+        5035: "This model requires a paid Workers plan.",
+        5007: "This model is unavailable. Check the model settings.",
+    }.get(code) or {
+        400: "The model could not complete this request. Try a different prompt or image.",
+        403: "Access denied. Check the account and model permissions.",
+        404: "Model not found. Check the model settings.",
+        413: "Request too large. Try a smaller crop.",
+        429: "AI usage limit reached. Try later.",
+    }.get(status, "Request rejected. Share this error code for troubleshooting.")
+    if status == 429:
+        return CloudflareUnavailable(f"{message} ({detail})", 429)
+    if status in (401, 402, 408) or 500 <= status < 600:
+        return CloudflareUnavailable(f"Cloudflare is unavailable. Check access or try later. ({detail})", 503)
+    return GenerationError(f"{message} ({detail})", 422)
+
+
 def _cloudflare_image(model, **payload):
     if not CLOUDFLARE_API_TOKEN or not re.fullmatch(r"[a-fA-F0-9]{32}", CLOUDFLARE_ACCOUNT_ID):
         raise CloudflareUnavailable("Cloudflare is not configured on this server.", 503)
@@ -125,13 +167,8 @@ def _cloudflare_image(model, **payload):
     except requests.RequestException as exc:
         raise CloudflareUnavailable("Could not reach Cloudflare. Please try later.") from exc
 
-    status = response.status_code
-    if status == 429:
-        raise CloudflareUnavailable("Cloudflare's usage limit was reached. Try later.", 429)
-    if status in (401, 402, 408) or 500 <= status < 600:
-        raise CloudflareUnavailable("Cloudflare is unavailable. Check access or try later.", 503)
-    if status != 200:
-        raise GenerationError("Cloudflare rejected the request. Check the prompt and access.", 422)
+    if response.status_code != 200:
+        raise _cloudflare_failure(response)
     try:
         data = response.json()
         if data["success"] is not True:

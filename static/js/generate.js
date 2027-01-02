@@ -10,8 +10,8 @@
     const canvas = byId('image-editor-canvas');
     const edit = byId('edit-generated-image-btn');
     const provider = byId('model-provider');
-    const tabs = [...form.querySelectorAll('[role=tab]')];
-    const ideas = [...document.querySelectorAll('[data-idea]')];
+    const tabs = [...byId('studio-tabs').querySelectorAll('[role=tab]')];
+    const ideas = [...byId('inspiration').querySelectorAll('[data-idea]')];
     const status = byId('generate-status');
     const modelNotes = {
         cloudflare_flux: 'Cloudflare FLUX.1 Schnell only. Uses your Workers AI allowance.',
@@ -20,18 +20,48 @@
         huggingface: 'Uses your Hugging Face token and available credits.',
         auto: 'Cloudflare FLUX first. If unavailable, Pollinations FLUX receives the prompt and may use credits.'
     };
-    let photo = false, file, busy = false, previousText = '', previousFile, idea = 0;
+    const style = byId('image-style');
+    const instruction = byId('edit-instruction');
+    const styleHints = {
+        cinematic: 'Film lighting, deep shadows and a little grain',
+        anime: 'Crisp ink outlines and cel shading',
+        photorealistic: 'Natural light and lifelike textures',
+        'digital-art': 'Painted shapes and clean contours',
+        'oil-painting': 'Textured canvas and layered brush strokes',
+        cyberpunk: 'Cyan and magenta neon with violet shadows',
+        'low-poly': 'Faceted 3D shapes and flat shading',
+        'pixel-art': 'Stepped edges and a limited 16-bit palette'
+    };
+    let photo = false, direct = false, resultMode, file, busy = false, previousText = '', previousFile, idea = 0;
+
+    const gallery = byId('variation-gallery');
+    const stopBatch = byId('stop-batch');
+    const countPicker = byId('variation-count');
+    const count = () => photo && !direct ? Math.min(3, Number(form.elements.variations.value) || 1) : 1;
+    countPicker.onchange = update;
 
     function update() {
-        submit.disabled = busy || (photo ? !file : !prompt.value.trim());
-        submit.querySelector('span').textContent = busy ? 'Working…' : photo ? 'Create variation' : 'Generate image';
+        const total = count();
+        countPicker.hidden = countPicker.disabled = byId('variation-cost').hidden = !photo || direct;
+        byId('edit-source').hidden = !file;
+        byId('studio-tabs').inert = busy;
+        submit.disabled = busy || (photo ? !file : !prompt.value.trim()) ||
+            (direct && !instruction.value.trim() && style.value === 'none');
+        submit.querySelector('span').textContent = busy ? 'Working…' :
+            total > 1 ? 'Create ' + total + ' variations' : direct ? 'Apply edit' : photo ? 'Create variation' : 'Generate image';
         enhance.disabled = busy || !prompt.value.trim();
         byId('char-count').textContent = prompt.value.length + ' / 1200';
         const crop = ['auto', 'cloudflare_flux'].includes(provider.value) && form.elements.aspect.value !== 'square';
-        byId('provider-hint').textContent = modelNotes[provider.value] +
-            (crop ? ' Cloudflare images are cropped from the center.' : '') +
-            (photo ? ' A vision provider receives the reference photo.' : '');
+        byId('provider-hint').textContent = direct
+            ? 'Cloudflare receives a resized copy and your instructions. Download to keep the edit. It won’t appear in History.'
+            : modelNotes[provider.value] + (crop ? ' Cloudflare images are cropped from the center.' : '') +
+              (photo ? ' A vision provider receives the reference photo.' : '');
+        byId('style-note').hidden = !styleHints[style.value];
+        byId('style-note').textContent = styleHints[style.value] || '';
+        instruction.required = style.value === 'none';
+        byId('another').hidden = resultMode !== (direct ? 'edit' : photo ? 'variation' : 'text');
         byId('another').disabled = submit.disabled;
+        byId('another').lastChild.textContent = total > 1 ? ' Create ' + total + ' more' : direct ? ' Edit again' : photo ? ' Another variation' : ' Generate again';
     }
     function showError(message = '') {
         error.hidden = !message;
@@ -39,30 +69,49 @@
         if (message) error.scrollIntoView({block:'nearest'});
     }
     function mode() {
-        photo = location.hash === '#photo';
+        direct = location.hash === '#edit-photo';
+        photo = direct || location.hash === '#photo';
+        const editing = location.hash === '#editor';
+        byId('editor-panel').hidden = !editing;
+        byId('generator-panel').hidden = editing;
+        const current = editing ? 'editor-tab' : direct ? 'direct-tab' : photo ? 'photo-tab' : 'text-tab';
         for (const tab of tabs) {
-            const selected = tab.id === (photo ? 'photo-tab' : 'text-tab');
+            const selected = tab.id === current;
             tab.setAttribute('aria-selected', selected);
             tab.tabIndex = selected ? 0 : -1;
-            byId(tab.getAttribute('aria-controls')).hidden = !selected;
         }
-        prompt.disabled = photo;
+        byId('use-idea').firstChild.textContent = photo ? 'Use in From text ' : 'Use prompt ';
+        byId('text-panel').hidden = prompt.disabled = photo;
+        byId('photo-panel').hidden = !photo;
+        byId('photo-panel').setAttribute('aria-labelledby', direct ? 'direct-tab' : 'photo-tab');
+        byId('direct-controls').hidden = byId('direct-model').hidden = instruction.disabled = !direct;
+        byId('variation-note').hidden = byId('model-label').hidden = direct;
+        form.querySelector('.size-options').hidden = form.querySelector('.extra-options').hidden = direct;
         showError();
         update();
     }
-    function switchMode(usePhoto) {
-        history.replaceState(null, '', location.pathname + location.search + (usePhoto ? '#photo' : '#write'));
+    function switchMode(hash) {
+        history.replaceState(null, '', location.pathname + location.search + hash);
         mode();
     }
     tabs.forEach((tab, i) => {
-        tab.onclick = () => switchMode(i === 1);
+        tab.onclick = () => switchMode(['#write','#photo','#edit-photo','#editor'][i]);
         tab.onkeydown = event => {
             if (['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) {
                 event.preventDefault();
-                const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1-i;
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+                    (i + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
                 tabs[next].click();
                 tabs[next].focus();
             }
+        };
+    });
+    style.onchange = instruction.oninput = update;
+    form.querySelectorAll('[data-change]').forEach(button => {
+        button.onclick = () => {
+            instruction.value = button.dataset.change;
+            instruction.focus();
+            update();
         };
     });
     window.addEventListener('hashchange', mode);
@@ -71,10 +120,32 @@
         file = selected;
         showError();
         update();
-    });
+    }, form);
+    function openEditor(photoFile) {
+        byId('editor-panel').dispatchEvent(new CustomEvent('open-photo', {detail:photoFile}));
+    }
+    byId('edit-source').onclick = () => openEditor(file);
+    byId('open-editor').onclick = async () => {
+        try {
+            const output = canvas.hidden ? document.createElement('canvas') : canvas;
+            if (canvas.hidden) {
+                output.width = image.naturalWidth;
+                output.height = image.naturalHeight;
+                output.getContext('2d').drawImage(image,0,0);
+            }
+            const png = await new Promise(resolve => output.toBlob(resolve,'image/png'));
+            if (!png) throw Error();
+            openEditor(new File([png], 'result.png', {type:'image/png'}));
+        } catch {
+            showError('Could not open this result in the editor. Download it first.');
+        }
+    };
     prompt.oninput = update;
     provider.onchange = update;
     form.querySelectorAll('[name="aspect"]').forEach(option => option.addEventListener('change', update));
+    if (document.body.dataset.startEditor === '1') {
+        history.replaceState(null, '', document.body.dataset.studioUrl + location.search + '#editor');
+    }
     mode();
 
     function selectIdea(index) {
@@ -89,7 +160,7 @@
     }
     function replacePrompt(value) {
         previousText = prompt.value;
-        switchMode(false);
+        switchMode('#write');
         prompt.value = value;
         byId('undo').hidden = false;
         update();
@@ -143,56 +214,173 @@
         }
     };
 
+    async function editPhoto(source, change, preset) {
+        const preview = byId('image-upload-preview');
+        await preview.decode();
+        const w = preview.naturalWidth, h = preview.naturalHeight;
+        if (Math.max(w,h) > Math.min(w,h)*4) throw Error('Choose a photo between 1:4 and 4:1.');
+        const scale = Math.min(1,496 / Math.max(w,h));
+        const input = document.createElement('canvas');
+        input.width = Math.round(w * scale);
+        input.height = Math.round(h * scale);
+        const context = input.getContext('2d');
+        context.fillStyle = 'white';
+        context.fillRect(0,0,input.width,input.height);
+        context.drawImage(preview,0,0,input.width,input.height);
+        const blob = await new Promise(resolve => input.toBlob(resolve,'image/png'));
+        if (!blob) throw Error('Could not prepare this photo.');
+        const body = new FormData();
+        body.set('file',blob,'reference.png');
+        body.set('prompt',change);
+        body.set('style',preset);
+        byId('job-phase').textContent = 'Applying your edit…';
+        const response = await fetch(form.dataset.edit,{method:'POST',body});
+        if (response.redirected) throw Error('Sign in again to continue.');
+        if (!response.ok || !response.headers.get('Content-Type')?.startsWith('image/png')) {
+            const data = await response.json().catch(() => null);
+            throw Error(data?.error || 'Could not edit this image. Try a different instruction.');
+        }
+        return {
+            image_url:URL.createObjectURL(await response.blob()),
+            original_image_url:URL.createObjectURL(source)
+        };
+    }
+
+    function startJob(isEdit,isReference,change,styleName) {
+        const job = byId('generation-busy');
+        const model = isEdit ? 'Cloudflare FLUX.2 Klein' : provider.selectedOptions[0].text;
+        const shape = isEdit ? 'Original ratio' :
+            form.querySelector('[name=aspect]:checked').closest('label').textContent.trim();
+        const settings = [model,styleName,shape];
+        if (!isEdit && form.elements.custom_name.value.trim()) settings.push(form.elements.custom_name.value.trim());
+        if (!isEdit && form.elements.ai_tags.checked) settings.push('AI tags');
+        byId('job-summary').replaceChildren(...settings.map(text => {
+            const chip = document.createElement('span');
+            chip.textContent = text;
+            return chip;
+        }));
+        byId('job-mode').textContent = isEdit ? 'Edit photo' : isReference ? 'Create variation' : 'From text';
+        byId('job-phase').textContent = isEdit ? 'Preparing photo…' :
+            isReference ? 'Creating your variation…' : 'Generating your image…';
+        byId('job-details').open = false;
+        byId('job-copy').textContent = change;
+        const start = performance.now();
+        byId('job-time').textContent = '0s';
+        job.hidden = false;
+        return setInterval(() => {
+            byId('job-time').textContent = Math.floor((performance.now()-start)/1000) + 's';
+        },1000);
+    }
+
+    function releasePreview(url) {
+        if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    }
+
     async function generate() {
         if (busy || submit.disabled) return;
-        const isReference = photo;
-        const payload = new FormData(form);
-        payload.delete('init_image');
-        if (isReference) {
-            payload.set('init_image',file);
-            if (previousFile === file) payload.set('regenerate','true');
+        const isReference = photo, isEdit = direct, source = file;
+        const preset = style.value;
+        const styleName = style.selectedOptions[0].text;
+        const change = isEdit ? instruction.value.trim() || 'Keep the subject and framing.' :
+            isReference ? 'Describe the photo and generate a new interpretation.' : prompt.value.trim();
+        const payload = isEdit ? null : new FormData(form);
+        if (payload) {
+            payload.delete('init_image');
+            payload.delete('variations');
+            if (isReference) {
+                payload.set('init_image',source);
+                if (previousFile === source) payload.set('regenerate','true');
+            }
         }
         showError();
         form.inert = busy = true;
         update();
-        byId('generation-busy').hidden = false;
-        byId('generation-result').inert = true;
-        byId('inspiration').inert = true;
+        status.textContent = '';
+        const timer = startJob(isEdit,isReference,change,styleName);
+        byId('generation-result').inert = byId('inspiration').inert = true;
         if (matchMedia('(max-width: 860px)').matches) stage.scrollIntoView({block:'center'});
+        const total = count();
+        const results = [];
+        let data, failure;
+        stopBatch.disabled = false;
+        stopBatch.textContent = 'Stop after this image';
+        stopBatch.onclick = () => {
+            stopBatch.disabled = true;
+            stopBatch.textContent = 'Finishing this image…';
+        };
         try {
-            const data = await request(isReference ? form.dataset.reference : form.action, {body:payload});
-            const url = data.generated_image_url || data.image_url;
-            const next = new Image();
-            next.src = url;
-            await next.decode().catch(() => { throw Error('Image saved. Open History to reload the preview.'); });
-            image.src = url;
-            if (isReference) previousFile = file;
-            byId('view-reference').hidden = !data.original_image_url;
-            if (data.original_image_url) byId('view-reference').href = data.original_image_url;
-            byId('view-history').hidden = !data.history_id;
-            if (data.history_id) byId('view-history').href = '/history/' + data.history_id;
-            byId('open-image').href = url;
-            const model = [...provider.options].find(option => option.value === data.model_provider);
-            const label = model?.text || provider.selectedOptions[0].text;
-            byId('result-meta').textContent = label + (data.fallback_used ? ' (backup)' : '') +
-                ' · ' + next.naturalWidth + ' × ' + next.naturalHeight + ' px';
-            byId('inspiration').hidden = true;
-            byId('generation-result').hidden = false;
-            await image.decode();
-            resetEdits();
-            toggleEdits(false);
-            status.textContent = 'Your image is ready.';
-            stage.focus({preventScroll:true});
-            stage.scrollIntoView({block:'nearest'});
+            for (let index = 1; index <= total; index++) {
+                stopBatch.hidden = index === total;
+                if (total > 1) byId('job-phase').textContent = 'Creating variation ' + index + ' of ' + total + '…';
+                data = isEdit ? await editPhoto(source,change,preset) :
+                    await request(isReference ? form.dataset.reference : form.action, {body:payload});
+                byId('job-phase').textContent = 'Loading the result…';
+                const url = data.generated_image_url || data.image_url;
+                const next = new Image();
+                next.src = url;
+                await next.decode().catch(() => { throw Error(isEdit ? 'Could not display the edit.' : 'Image saved. Open History to reload the preview.'); });
+                results.push({data,url,next,isEdit,isReference,preset,styleName});
+                if (stopBatch.disabled) break;
+                if (isReference && !isEdit) payload.set('regenerate','true');
+            }
         } catch (e) {
-            showError(e.message);
+            failure = e.message;
         } finally {
+            clearInterval(timer);
+            if (isEdit && data && !results.length) {
+                releasePreview(data.image_url);
+                releasePreview(data.original_image_url);
+            }
             byId('generation-busy').hidden = true;
             byId('generation-result').inert = false;
             byId('inspiration').inert = false;
             form.inert = busy = false;
+            if (results.length) {
+                if (isReference && !isEdit) previousFile = source;
+                showResults(results);
+                status.textContent = total > 1 ? results.length + ' of ' + total + ' variations ready.' : 'Your image is ready.';
+                stage.focus({preventScroll:true});
+                stage.scrollIntoView({block:'nearest'});
+            }
             update();
+            if (failure) showError((results.length ? results.length + ' of ' + total + ' ready. ' : '') + failure);
         }
+    }
+    function showResults(results) {
+        gallery.hidden = results.length < 2;
+        gallery.replaceChildren();
+        if (!gallery.hidden) results.forEach((result, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-label', 'Variation ' + (index + 1));
+            result.next.alt = '';
+            button.append(result.next, String(index + 1));
+            button.onclick = () => {
+                if (button.getAttribute('aria-pressed') !== 'true') selectResult(result);
+            };
+            gallery.append(button);
+        });
+        selectResult(results[0]);
+    }
+    function selectResult({data,url,next,isEdit,isReference,preset,styleName}) {
+        for (const button of gallery.children) button.setAttribute('aria-pressed', button.firstChild === next);
+        releasePreview(image.src);
+        releasePreview(byId('view-reference').href);
+        resultMode = isEdit ? 'edit' : isReference ? 'variation' : 'text';
+        image.src = url;
+        byId('view-reference').hidden = !data.original_image_url;
+        if (data.original_image_url) byId('view-reference').href = data.original_image_url;
+        byId('view-history').hidden = !data.history_id;
+        if (data.history_id) byId('view-history').href = '/history/' + data.history_id;
+        byId('open-image').href = url;
+        const model = [...provider.options].find(option => option.value === data.model_provider);
+        const label = isEdit ? 'Cloudflare FLUX.2 Klein' : model?.text || provider.selectedOptions[0].text;
+        byId('result-meta').textContent = label + (data.fallback_used ? ' (backup)' : '') +
+            (preset === 'none' ? '' : ' · ' + styleName) + ' · ' + next.naturalWidth + ' × ' + next.naturalHeight + ' px';
+        byId('inspiration').hidden = true;
+        byId('generation-result').hidden = false;
+        resetEdits(next.naturalWidth);
+        toggleEdits(false);
     }
     form.onsubmit = event => { event.preventDefault(); generate(); };
     byId('another').onclick = () => form.requestSubmit();
@@ -205,10 +393,10 @@
     const ink = byId('ink');
     const filter = byId('filter');
     let anchor;
-    function resetEdits() {
+    function resetEdits(width = image.naturalWidth) {
         overlay.value = '';
         filter.value = 'none';
-        size.value = Math.max(12,Math.round(image.naturalWidth / 21));
+        size.value = Math.max(12,Math.round(width / 21));
         ink.value = '#ffffff';
         anchor = {x:0.5,y:0.82};
     }
@@ -253,7 +441,7 @@
         const link = document.createElement('a');
         if (canvas.hidden) {
             link.href = image.src;
-            link.download = image.src.split('/').pop();
+            link.download = image.src.startsWith('blob:') ? 'edited-photo.png' : image.src.split('/').pop();
             link.click();
         } else {
             canvas.toBlob(blob => {

@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import smtplib
 import tempfile
 import unittest
 from contextlib import closing
@@ -335,6 +336,25 @@ class AppTests(unittest.TestCase):
         poll.return_value.content = sample.getvalue()
         return cf, poll
 
+    def test_vercel_preview_offers_only_available_tools(self):
+        self.sign_in()
+        self.enterContext(patch.dict(app.config, VERCEL_PREVIEW=True))
+        analyzer = self.client.get("/analyzer")
+        self.assertIn(b'data-tasks="metadata"', analyzer.data)
+        self.assertNotIn(b'data-tasks="ocr"', analyzer.data)
+        self.assertNotIn(b'data-tasks="detection"', analyzer.data)
+        edit = self.client.get("/edit")
+        self.assertIn(b'id="ai-mode"', edit.data)
+        self.assertIn(b'class="edit-background" hidden', edit.data)
+        with patch("app.routes.analysis.analyze_with_provider") as provider:
+            for task in ("ocr", "detection", "segmentation"):
+                data = {"file": (self.sample_png(), "test.png"), "tasks": ["gemini_description", task]}
+                self.assertEqual(self.client.post("/analyze", data=data).status_code, 503)
+            provider.assert_not_called()
+        for action in ("remove-bg", "blur-bg", "smart-crop", "spotlight"):
+            self.assertEqual(self.client.post("/edit/" + action).status_code, 503)
+        self.assertEqual(self.client.post("/edit/ai").status_code, 400)
+
     def test_ai_edit_sends_only_one_small_reference_and_returns_private_png(self):
         self.sign_in()
         cf, poll = self.mock_image_providers()
@@ -361,6 +381,27 @@ class AppTests(unittest.TestCase):
         cloudinary_helper.upload_image.assert_not_called()
         self.assertEqual(set(folder.iterdir()), before)
 
+    def test_direct_edit_uses_reference_and_style_without_caption(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        with patch("app.routes.generation.generate_prompt_from_image") as describe:
+            result = self.client.post("/edit/ai", data={
+                "file": (self.sample_png((300, 200)), "sample.png"),
+                "prompt": "Keep the fence", "style": "cyberpunk",
+            })
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.mimetype, "image/png")
+            prompt = cf.call_args.kwargs["data"]["prompt"]
+            self.assertIn("Keep the fence", prompt)
+            self.assertIn("cyan and magenta", prompt)
+            self.assertIn("input_image_0", cf.call_args.kwargs["files"])
+            self.assertEqual(self.client.post("/edit/ai", data={
+                "file": (self.sample_png(), "test.png"), "prompt": "Blue", "style": "bad"
+            }).status_code, 400)
+            cf.assert_called_once()
+            describe.assert_not_called()
+            poll.assert_not_called()
+
     def test_ai_edit_rejects_invalid_inputs_before_inference(self):
         cf, _ = self.mock_image_providers()
         self.assertEqual(self.client.post("/edit/ai").status_code, 302)
@@ -376,6 +417,43 @@ class AppTests(unittest.TestCase):
             data = {"prompt": prompt, "file": (stream, "photo.png")}
             self.assertEqual(self.client.post("/edit/ai", data=data).status_code, 400)
         cf.assert_not_called()
+
+    def test_ai_edit_distinguishes_flagged_output_from_generic_3030(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        cf.return_value.status_code = 400
+        for flagged, reason in [(True, "AiError: Your output has been flagged."), (False, "Other")]:
+            cf.return_value.json.return_value = {"errors": [{"code": 3030, "message": reason + " private"}]}
+            with self.assertLogs("app.services.stability_processor", level="WARNING") as logs:
+                response = self.client.post("/edit/ai", data={
+                    "prompt": "private", "file": (self.sample_png(), "private.png"),
+                })
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual("safety check" in response.json["error"], flagged)
+            self.assertIn(f"output_flagged={flagged}", str(logs.output))
+            self.assertNotIn("private", response.json["error"] + str(logs.output))
+        self.assertEqual(cf.call_count, 2)
+        poll.assert_not_called()
+
+    def test_ai_edit_reports_safe_cloudflare_codes(self):
+        self.sign_in()
+        cf, poll = self.mock_image_providers()
+        for status, code, expected in [
+            (400, 5004, "Cloudflare 400 / 5004"),
+            (403, "5035", "paid Workers plan"),
+            (429, 3040, "model is busy"),
+            (429, 3036, "Daily free AI quota"),
+            (400, "private", "Cloudflare 400)"),
+        ]:
+            cf.return_value.status_code = status
+            cf.return_value.json.return_value = {"errors": [{"code": code, "message": "private prompt"}]}
+            with self.assertLogs("app.services.stability_processor", level="WARNING") as logs:
+                response = self.client.post("/edit/ai", data={
+                    "prompt": "private prompt", "file": (self.sample_png(), "private.png"),
+                })
+            self.assertIn(expected, response.json["error"])
+            self.assertNotIn("private", response.json["error"] + str(logs.output))
+        poll.assert_not_called()
 
     def test_ai_edit_errors_never_send_a_photo_to_backup(self):
         self.sign_in()
@@ -574,7 +652,7 @@ class AppTests(unittest.TestCase):
             patch(
                 "app.routes.generation.generate_image_from_prompt",
                 side_effect=RuntimeError("upstream secret"),
-            ),
+            ) as render,
         ):
             for color in ("blue", "blue", "red"):
                 stream = io.BytesIO()
@@ -582,11 +660,13 @@ class AppTests(unittest.TestCase):
                 stream.seek(0)
                 response = self.client.post(
                     "/generate-image-from-image",
-                    data={"init_image": (stream, "photo.png"), "regenerate": "true"},
+                    data={"init_image": (stream, "photo.png"), "regenerate": "true", "style": "anime"},
                 )
                 self.assertEqual(response.status_code, 500)
                 self.assertNotIn(b"upstream secret", response.data)
             self.assertEqual(describe.call_count, 2)
+            for call in render.call_args_list:
+                self.assertRegex(call.args[0], r"anime illustration.*example$")
             self.assertFalse(list(Path(app.config["UPLOAD_FOLDER"]).glob("img2img_src*")))
 
     def test_generated_results_and_reference_are_private(self):
@@ -1295,6 +1375,40 @@ class AppTests(unittest.TestCase):
             "/verify_otp", data={"otp": code}, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}
         )
         self.assertEqual(self.client.get("/dashboard").status_code, 302)
+
+    def test_auth_logs_registration_without_secrets(self):
+        form = {"username": "privateperson", "email": "private@example.org", "password": "hidden!"}
+        with (
+            self.assertLogs("app.auth", level="INFO") as events,
+            patch.object(mail, "send") as send,
+            patch.object(app.extensions["mail"], "suppress", False),
+        ):
+            self.client.post("/register", data=form)
+            code = re.search(r"\b\d{6}\b", send.call_args.args[0].body).group()
+            with self.client.session_transaction() as session:
+                token = session["register_token"]
+            self.client.post("/verify_registration", data={"otp": code})
+        output = "\n".join(events.output)
+        self.assertEqual(
+            re.findall(r"event=(\w+)", output),
+            ["registration_requested", "code_generated", "smtp_accepted",
+             "verification_pending", "code_verified", "account_created"],
+        )
+        self.assertEqual(len(set(re.findall(r"trace=(\w+)", output))), 2)
+        for private in (*form.values(), code, token, "test-token"):
+            self.assertNotIn(private, output)
+
+    def test_auth_logs_mail_category_without_provider_reply(self):
+        failure = smtplib.SMTPAuthenticationError(535, b"private@example.org sensitive text")
+        with self.assertLogs("app.auth") as events, patch.object(mail, "send", side_effect=failure):
+            for address in ("test@example.org", "unknown@example.org"):
+                result = self.client.post("/login", data={"login_type": "otp", "email_otp": address})
+                self.assertEqual(result.location, "/verify_otp")
+        output = "\n".join(events.output)
+        self.assertIn("mail_failed reason=authentication smtp_status=535", output)
+        self.assertIn("otp_skipped_no_eligible_account", output)
+        for private in ("example.org", "sensitive text", "smtp_accepted", "verification_pending"):
+            self.assertNotIn(private, output)
 
     def test_mail_failure_and_unknown_user(self):
         with patch.object(mail, "send", side_effect=RuntimeError("mail failed")) as send:
