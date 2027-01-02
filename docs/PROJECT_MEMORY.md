@@ -14,7 +14,7 @@ Palette map, theme and CSS run locally. Server refinement keeps no photo.
 
 [Cloudinary](connections/cloudinary.md) synthetic recovery and deletion verified. Supabase has seven private tables with RLS. No migration of laptop data.
 
-Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
+See [GitHub manual](connections/github.md) for PRs and contribution checks. Maintain [connection guides](connections/README.md) with each integration change. Give every connection a Markdown file covering prerequisites, setup, data flow, verification and troubleshooting. Update the index.
 
 Full app needs [model hosting](connections/model-hosting.md), a scan volume and two-account restart checks. Confirm before transferring laptop data.
 

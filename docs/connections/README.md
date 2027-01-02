@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Start the app on a laptop | [Local PostgreSQL and SQLite](local.md) | Default setup |
 | Open it on a phone | [Wi-Fi preview](wifi.md) | Temporary access on a trusted network |
-| Save and share code | [GitHub](github.md) | Existing repository and commit workflow |
+| Save and share code | [GitHub](github.md) | Hinglish manual for setup, commits, pull requests and contribution checks |
 | Store online accounts and history | [Supabase](supabase.md) | Direct database connection tested with synthetic records |
 | Keep photos available after a restart | [Cloudinary](cloudinary.md) | Live private recovery and deletion verified. Hosted restart test pending |
 | Preserve scans and bounding boxes | [Private OCR storage](ocr-storage.md) | Separate private volume for hosted scans. Restart tested locally |
