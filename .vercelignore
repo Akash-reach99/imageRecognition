@@ -1,5 +1,6 @@
 # The Vercel preview uses pyproject.toml. Keep laptop data and model weights out.
 /*
+!vercel.json
 !pyproject.toml
 !vercel_preview.py
 !app/

@@ -4,7 +4,7 @@
 
 Local viewer Links tab verified with mock clicks and masking. Preview URL pinned.
 
-**[Vercel](connections/vercel.md)** Production serves Coming Soon. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin. Verify tools and History through signed-in preview.
+**[Vercel](connections/vercel.md)** Production serves Coming Soon. `vercel.json` disables Git deployments from `main`. Keep releases manual. Protected signup succeeded. [OTP](connections/smtp.md) reached Spam. Fifteen Preview-only settings. Groq, Gemini and Pollinations passed authentication. Rotate before public release. Hugging Face needs a replacement token. No hosted admin.
 
 Generate & Edit shares one page. Legacy `/edit` opens `/generate#editor`. In-browser editor handoff. Create variation runs 1-3 sequential requests (default 1), with thumbnails, separate History and stop after current. 81 tests and desktop/touch mocks passed. [Klein](connections/cloudflare.md) edits skip History. Flagged outputs have separate errors. Live style quality pending.
 

@@ -12,7 +12,9 @@ Direct requests for unavailable analysis tasks stop before contacting any AI pro
 
 ## Connect the project
 
-Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. Pushing to `main` could replace this page. Pushes to `preview/vercel` deploy the Flask app with Preview secrets.
+Production serves an isolated static build. The public HTML and both images matched the local files. The app login route returned 404. [vercel.json](../../vercel.json) disables [automatic Git deployments](https://vercel.com/docs/project-configuration/git-configuration#git.deploymentenabled) for `main` only. Pushes to `preview/vercel` deploy the Flask app with Preview secrets.
+
+After a merge, verify that the public deployment ID is unchanged and the homepage still matches `landing/index.html`. A manual deployment or promotion can replace this page. Keep Preview credentials separate and review the production checklist before launch. To resume automatic releases, remove the `main` exclusion in a reviewed change when ready to publish.
 
 In Vercel **Deployments**, select the latest ready Preview for that branch and open it while signed in. Anonymous requests redirect to Vercel authentication. The preview explicitly selects psycopg2. Hosted signup succeeded after the verification email was found in Spam. Prefer a signed-in browser because the CLI curl command can create persistent automation access.
 
@@ -40,7 +42,7 @@ If the GitHub connection is ever missing from the linked project, verify the rep
 
 1. In the [Vercel dashboard](https://vercel.com/dashboard), choose the intended team and look for the existing project first. Under **Settings → Git**, verify the repository is `Akash-reach99/imageRecognition` and check which branch deploys to production. Seeing the GitHub import form alone does not confirm a project exists.
 2. If missing, review [Import Git Repository](https://vercel.com/new) for that repo. Check project name, root directory `./`, **Flask** preset and default build and output settings. Avoid duplicating an existing project.
-3. Stop before **Deploy**. Check the branch and commit shown on the import screen. The lightweight setup is on `preview/vercel` until it is merged into `main`. [Vercel targets Production for the first deployment](https://vercel.com/docs/deployments/environments#first-deployment), even from a non-production branch. That deployment uses Production variables. Only proceed when the intended first release and its access settings are confirmed.
+3. Stop before **Deploy**. Check the branch and commit shown on the import screen. [Vercel targets Production for the first deployment](https://vercel.com/docs/deployments/environments#first-deployment), even from a non-production branch. That deployment uses Production variables. Only proceed when the intended first release and its access settings are confirmed.
 4. Once the project has a deployment, a push to a non-production branch normally creates a Preview. Check the actual target and commit in **Deployments**. A failed first deployment also counts while it remains in the project.
 
 ## Preview environment
